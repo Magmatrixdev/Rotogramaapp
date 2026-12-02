@@ -344,7 +344,28 @@ var _ofcResolvendo={},_ofcFnOff=false;
 
 function _ofcCoord(o){
   if(_geoOk(o.lat,o.lng)&&(o.geoFonte==='manual'||!o.link||o.geoLink===o.link))return {lat:o.lat,lng:o.lng};
-  return _geoParse(o.link);
+  const c=_geoParse(o.link);
+  if(c)return c;
+  return _ofcCoordSeed(o);
+}
+// Coordenadas já lidas dos links da planilha (oficinas-seed.json), válidas enquanto o link for o mesmo
+function _ofcCoordSeed(o){
+  const z=_ofcSeed&&o&&_ofcSeed[o.id];
+  if(z&&z.link&&z.link===o.link&&_geoOk(z.lat,z.lng))return {lat:z.lat,lng:z.lng};
+  return null;
+}
+// Admin com o mapa aberto: grava no banco as coordenadas da planilha que ainda faltam
+var _ofcCopiouSeed=false;
+function _ofcCopiarCoordSeed(todos){
+  if(_ofcCopiouSeed||!_ofcSeed||!db)return;
+  const upd={};
+  todos.forEach(o=>{
+    if(o._seed||(_geoOk(o.lat,o.lng)&&o.geoLink===o.link))return;
+    const c=_ofcCoordSeed(o);
+    if(c){upd[o.id+'/lat']=c.lat;upd[o.id+'/lng']=c.lng;upd[o.id+'/geoLink']=o.link;upd[o.id+'/geoFonte']='link';upd[o.id+'/geoFalhou']=null;}
+  });
+  _ofcCopiouSeed=true;
+  if(Object.keys(upd).length)db.ref('oficinas').update(upd).catch(e=>{_ofcCopiouSeed=false;console.warn('oficinas coord:',e&&e.code);});
 }
 function setOficinasModo(m){
   _ofcModo=m==='mapa'?'mapa':'lista';
@@ -424,7 +445,7 @@ function _ofcMapaDesenhar(vis,todos){
     bs.hidden=!sem.length||web;
     bs.innerHTML='<i class="ti ti-map-pin-off" aria-hidden="true"></i>'+sem.length+' fora do mapa';
   }
-  if(_ofcIsAdmin()&&!_ofcUsandoSeed())_ofcAutoResolver(todos);
+  if(_ofcIsAdmin()&&!_ofcUsandoSeed()){_ofcCopiarCoordSeed(todos);_ofcAutoResolver(todos);}
 
   const msg=document.getElementById('ofcMapMsg');
   if(!window.L||!L.markerClusterGroup){
