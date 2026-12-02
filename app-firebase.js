@@ -20,6 +20,7 @@ function initFirebase(){
       if(!user){
         // Sessão encerrada — limpa motorista; admin gerencia próprio estado
         _detachDataListeners();
+        if(typeof _perfisUnwatch==='function')_perfisUnwatch();
         if(!adminMode){
           currentDriver=null;
           if(typeof _authDeactivate==='function')_authDeactivate();
@@ -44,6 +45,7 @@ function initFirebase(){
       if(!tok?.claims?.admin&&adminMode){tok=await user.getIdTokenResult(true).catch(()=>tok);}
       if(tok?.claims?.admin){
         adminMode=true; // já setado em doAdminLogin, mas garante aqui
+        if(typeof _perfisWatchSelf==='function')_perfisWatchSelf(user.uid);
         if(typeof _restoreDesktopIfNeeded==='function')_restoreDesktopIfNeeded();
         _attachDataListeners(true);
         if(typeof _authActivate==='function')_authActivate();
@@ -59,6 +61,7 @@ function initFirebase(){
       // ── Motorista autenticado via custom token ─────────────────────────
       currentDriver={uid:user.uid,nome:user.displayName||''};
       _attachDataListeners(false);
+      if(typeof _perfisWatchSelf==='function')_perfisWatchSelf(user.uid);
       if(typeof _authActivate==='function')_authActivate();
       if(db){
         // Ouve apenas o próprio nó — não acessa a coleção inteira

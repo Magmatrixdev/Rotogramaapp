@@ -455,6 +455,16 @@
     //   • Coleção inteira: fechada (só Cloud Functions via Admin SDK leem)
     //   • Nó do usuário:   próprio uid ou admin
     // ─────────────────────────────────────────────────────────────
+    // Perfis: marca de mudança de admin por usuário (só Cloud Functions escrevem)
+    "perfisRev": {
+      ".read":  false,
+      ".write": false,
+      "$uid": {
+        ".read":  "auth !== null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": false
+      }
+    },
+
     "fcmTokens": {
       ".read":  false,
       ".write": false,

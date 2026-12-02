@@ -6,6 +6,8 @@
  *   registerDriver  — cadastra motorista, retorna custom token
  *   loginDriver     — autentica com CPF+PIN, retorna custom token + rate limit
  *   setAdminClaim   — seta custom claim admin=true (requer admin caller)
+ *   listarPerfis    — lista usuários e quem é admin (requer admin)
+ *   definirAdmin    — liga/desliga admin de um usuário (requer admin)
  *   getDriverCPF    — retorna CPF formatado para admin + auditoria
  *   clearDriverRateLimit — zera bloqueio por tentativas de senha (admin)
  *   changePIN       — motorista autenticado troca o próprio PIN
@@ -247,6 +249,137 @@ export const setAdminClaim = onCall(
     });
 
     return { success: true };
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Perfis — listar usuários e ligar/desligar admin
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function _todosUsuariosAuth(): Promise<admin.auth.UserRecord[]> {
+  const out: admin.auth.UserRecord[] = [];
+  let pageToken: string | undefined = undefined;
+  do {
+    const res: admin.auth.ListUsersResult = await admin.auth().listUsers(1000, pageToken);
+    out.push(...res.users);
+    pageToken = res.pageToken;
+  } while (pageToken);
+  return out;
+}
+
+// listarPerfis
+// Callable: {}  — Requer admin
+// Retorna: { perfis: [...], ultimaMudanca: { ts, byNome, alvoNome, admin } | null }
+export const listarPerfis = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    if (!request.auth?.token?.['admin']) {
+      throw new HttpsError('permission-denied', 'Requer claim admin.');
+    }
+    const db = admin.database();
+    const [users, motSnap, revSnap] = await Promise.all([
+      _todosUsuariosAuth(),
+      db.ref('motoristas').once('value'),
+      db.ref('perfisRev').once('value'),
+    ]);
+    const mot = (motSnap.val() || {}) as Record<string, any>;
+    const rev = (revSnap.val() || {}) as Record<string, any>;
+    const perfis: any[] = [];
+    const vistos = new Set<string>();
+
+    for (const u of users) {
+      vistos.add(u.uid);
+      const m = mot[u.uid];
+      const temSenha = u.providerData.some((p) => p.providerId === 'password');
+      perfis.push({
+        uid: u.uid,
+        nome: (m && m.nome) || u.displayName || (u.email ? u.email.split('@')[0] : 'Sem nome'),
+        email: u.email || null,
+        tipo: temSenha ? 'email' : (m ? 'cpf' : 'outro'),
+        admin: u.customClaims?.['admin'] === true,
+        ultimoAcesso: (m && m.ultimoAcesso) || (u.metadata.lastSignInTime ? Date.parse(u.metadata.lastSignInTime) : null),
+        bloqueado: !!(m && m.bloqueado) || u.disabled,
+      });
+    }
+    // Motoristas que ainda não têm conta no Auth (nunca entraram no novo login)
+    for (const uid of Object.keys(mot)) {
+      if (vistos.has(uid)) continue;
+      const m = mot[uid] || {};
+      perfis.push({
+        uid, nome: m.nome || 'Sem nome', email: null, tipo: 'cpf', admin: false,
+        ultimoAcesso: m.ultimoAcesso || null, bloqueado: !!m.bloqueado,
+      });
+    }
+
+    let ultimaMudanca: any = null;
+    for (const [uid, r] of Object.entries(rev)) {
+      if (r && typeof r.ts === 'number' && (!ultimaMudanca || r.ts > ultimaMudanca.ts)) {
+        const alvo = perfis.find((p) => p.uid === uid);
+        const por = perfis.find((p) => p.uid === r.by);
+        ultimaMudanca = { ts: r.ts, admin: !!r.admin, alvoNome: alvo?.nome || null, byNome: por?.nome || null };
+      }
+    }
+    return { perfis, ultimaMudanca };
+  }
+);
+
+// definirAdmin
+// Callable: { uid: string, admin: boolean }  — Requer admin
+// Travas: não altera o próprio admin; não deixa o app sem nenhum admin.
+// Grava /perfisRev/{uid} (o app do usuário renova o acesso sozinho) e /audit/{uid}.
+export const definirAdmin = onCall(
+  { region: 'us-central1' },
+  async (request) => {
+    if (!request.auth?.token?.['admin']) {
+      throw new HttpsError('permission-denied', 'Requer claim admin.');
+    }
+    const { uid, admin: tornarAdmin } = request.data as { uid?: string; admin?: boolean };
+    if (!uid || typeof uid !== 'string' || uid.length > 128) {
+      throw new HttpsError('invalid-argument', 'UID inválido.');
+    }
+    if (typeof tornarAdmin !== 'boolean') {
+      throw new HttpsError('invalid-argument', 'Informe admin true ou false.');
+    }
+    if (uid === request.auth.uid) {
+      throw new HttpsError('failed-precondition', 'Você não pode alterar o seu próprio admin.');
+    }
+
+    let user: admin.auth.UserRecord;
+    try {
+      user = await admin.auth().getUser(uid);
+    } catch {
+      // Motorista que ainda não entrou no novo login: cria a conta com o mesmo uid
+      const m = (await admin.database().ref(`motoristas/${uid}`).once('value')).val();
+      if (!m) throw new HttpsError('not-found', 'Usuário não encontrado.');
+      user = await admin.auth().createUser({ uid, displayName: m.nome || undefined });
+    }
+
+    const claims = { ...(user.customClaims || {}) } as Record<string, unknown>;
+    const jaEra = claims['admin'] === true;
+    if (jaEra === tornarAdmin) return { success: true, admin: tornarAdmin };
+
+    if (!tornarAdmin) {
+      const todos = await _todosUsuariosAuth();
+      const admins = todos.filter((u) => u.customClaims?.['admin'] === true && u.uid !== uid);
+      if (admins.length < 1) {
+        throw new HttpsError('failed-precondition', 'O app precisa ter pelo menos 1 admin.');
+      }
+      delete claims['admin'];
+    } else {
+      claims['admin'] = true;
+    }
+    await admin.auth().setCustomUserClaims(uid, claims);
+
+    const ts = Date.now();
+    await Promise.all([
+      admin.database().ref(`perfisRev/${uid}`).set({ ts, admin: tornarAdmin, by: request.auth.uid }),
+      admin.database().ref(`audit/${uid}`).push({
+        action: tornarAdmin ? 'definirAdmin:on' : 'definirAdmin:off',
+        byUid: request.auth.uid,
+        ts,
+      }),
+    ]);
+    return { success: true, admin: tornarAdmin };
   }
 );
 
