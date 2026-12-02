@@ -84,6 +84,7 @@
 <link rel="stylesheet" href="app-postos.css?v=20">
 <link rel="stylesheet" href="app-informativos.css?v=9">
 <link rel="stylesheet" href="app-simulacao.css?v=2">
+<link rel="stylesheet" href="app-oficinas.css?v=1">
 </head>
 <body>
 <!-- Botão alternância desktop/mobile — só visível em telas ≥ 1024px -->
@@ -178,6 +179,7 @@
   <div class="dsb-section">Navegação</div>
   <button type="button" class="dsb-item dsb-nav active" data-nav="rotas" onclick="dNavGo('rotas')"><i class="ti ti-map-2" aria-hidden="true"></i>Rotas</button>
   <button type="button" class="dsb-item dsb-nav" data-nav="postos" onclick="dNavGo('postos')"><i class="ti ti-gas-station" aria-hidden="true"></i>Postos de abastecimento</button>
+  <button type="button" class="dsb-item dsb-nav" data-nav="oficinas" onclick="dNavGo('oficinas')"><i class="ti ti-tool" aria-hidden="true"></i>Oficinas e lavajato</button>
   <button type="button" class="dsb-item dsb-nav" data-nav="informativos" onclick="dNavGo('informativos')"><i class="ti ti-info-circle" aria-hidden="true"></i>Informativos</button>
   <button type="button" class="dsb-item dsb-nav" id="dsbNavSim" data-nav="simulacao" onclick="dNavGo('simulacao')" style="display:none"><i class="ti ti-calculator" aria-hidden="true"></i>Simulação</button>
   <div class="dsb-section" id="dsbRegSec">Regiões</div>
@@ -272,6 +274,45 @@
   </div>
 </div>
 
+<!-- ═══ OFICINAS E LAVAJATO ═══ -->
+<div class="screen" id="screenOficinas">
+  <div class="pst-hero">
+    <svg class="pst-hero-road" aria-hidden="true" width="220" height="200" viewBox="0 0 220 200"><path d="M40 200 L150 0" stroke="#3a3a38" stroke-width="44" fill="none"/><path d="M95 200 L150 100 M158 86 L178 50 M186 36 L200 10" stroke="#5a5856" stroke-width="3" stroke-dasharray="14 12" fill="none"/></svg>
+    <div class="pst-hero-row">
+      <button class="pst-hero-back" onclick="bnavGoRotas()" aria-label="Voltar"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+      <div class="pst-hero-kicker">APOIO NA ESTRADA</div>
+      <div class="pst-view" role="group" aria-label="Modo de exibição">
+        <button type="button" class="pst-view-btn" data-modo="lista" aria-pressed="true" onclick="setOficinasModo('lista')"><i class="ti ti-list" aria-hidden="true"></i>Lista</button>
+        <button type="button" class="pst-view-btn" data-modo="mapa" aria-pressed="false" onclick="setOficinasModo('mapa')"><i class="ti ti-map-2" aria-hidden="true"></i>Mapa</button>
+      </div>
+    </div>
+    <h1 class="pst-hero-title">Oficinas e Lavajato</h1>
+    <div class="pst-hero-stats" id="ofcStats"></div>
+    <label class="pst-search">
+      <i class="ti ti-search" aria-hidden="true"></i>
+      <input id="ofcSearch" aria-label="Buscar oficina, lavajato ou cidade" placeholder="Buscar por nome, cidade ou serviço" oninput="renderOficinas()" autocomplete="off" autocorrect="off" spellcheck="false">
+    </label>
+  </div>
+  <div class="pst-main">
+    <div class="pst-filters" id="ofcFilters"></div>
+    <div id="ofcListContainer"></div>
+  </div>
+  <div class="pst-mapwrap" id="ofcMapWrap" hidden>
+    <aside class="pst-map-side" id="ofcMapSide" aria-label="Locais na área visível"></aside>
+    <div class="pst-map-area">
+      <div class="pst-map" id="ofcMap" role="application" aria-label="Mapa de oficinas e lavajatos"></div>
+      <div class="pst-map-legenda" aria-hidden="true"><span><i style="background:#3B82F6"></i>Lavajato</span><span><i style="background:#F59E0B"></i>Oficina</span><span><i style="background:#DC2626"></i>Socorro</span><span><i style="background:#8B5CF6"></i>Borracharia</span></div>
+      <button type="button" class="pst-map-sem" id="ofcMapSem" hidden onclick="_ofcSemClick()"></button>
+      <div class="pst-map-ctrl">
+        <button type="button" onclick="_ofcMinhaLocal()" aria-label="Minha localização" title="Minha localização"><i class="ti ti-current-location" aria-hidden="true"></i></button>
+        <button type="button" onclick="_ofcVerTodos()" aria-label="Ver todos os locais" title="Ver todos os locais"><i class="ti ti-maximize" aria-hidden="true"></i></button>
+      </div>
+      <div class="pst-map-msg" id="ofcMapMsg" hidden role="status"></div>
+      <div class="pst-map-sheet" id="ofcMapSheet" hidden></div>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ ROTA (estático) ═══ -->
 <div class="screen" id="screenRoute">
   <div id="routeContent"></div>
@@ -339,6 +380,10 @@
     <i class="ti ti-gas-station" aria-hidden="true"></i>
     <span>Postos</span>
   </button>
+  <button class="bnav-item" id="bnavOficinas" onclick="bnavGoOficinas()">
+    <i class="ti ti-tool" aria-hidden="true"></i>
+    <span>Oficinas</span>
+  </button>
   <button class="bnav-item" id="bnavInformativos" onclick="bnavGoInformativos()">
     <i class="ti ti-speakerphone" aria-hidden="true"></i>
     <span>Informativos</span>
@@ -349,22 +394,23 @@
   </button>
 </div>
 
-<script src="app-config.js?v=98"></script>
+<script src="app-config.js?v=99"></script>
 <script src="app-state.js?v=81"></script>
 <script src="app-crypto.js?v=81"></script>
 <script src="app-firebase.js?v=97"></script>
 <script src="app-auth.js?v=90"></script>
-<script src="app-nav.js?v=90"></script>
+<script src="app-nav.js?v=99"></script>
 <script src="app-render.js?v=81"></script>
 <script src="app-admin.js?v=97"></script>
 <script src="app-notifications.js?v=98"></script>
-<script src="app-desktop.js?v=90"></script>
+<script src="app-desktop.js?v=99"></script>
 <script src="app-editor.js?v=81"></script>
 <script src="app-utils.js?v=81"></script>
 <script src="app-pwa.js?v=81"></script>
 <script src="app-postos.js?v=96"></script>
 <script src="app-informativos.js?v=98"></script>
 <script src="app-simulacao.js?v=97"></script>
+<script src="app-oficinas.js?v=99"></script>
 <script src="app-main.js?v=81"></script>
 
 </html>

@@ -68,7 +68,7 @@ function toggleDesktopMode(){
 }
 
 function _dActivateHomeLayout(){
-  const overlays=['screenAdmin','screenEditor','screenRoute','screenPostos','screenInformativos','screenSimulacao','screenDriverLogin','screenDriverReg'];
+  const overlays=['screenAdmin','screenEditor','screenRoute','screenPostos','screenOficinas','screenInformativos','screenSimulacao','screenDriverLogin','screenDriverReg'];
   overlays.forEach(id=>{
     const el=document.getElementById(id);
     if(el){el.style.visibility='hidden';el.style.transform='translateX(100%)';el.classList.remove('active','behind');}
@@ -134,17 +134,18 @@ function dUpdateSidebar(){
 /* ── Navegação da sidebar (Rotas / Postos / Informativos) ── */
 function dNavGo(t){
   if(!IS_DESKTOP())return;
-  const target={rotas:'screenHome',postos:'screenPostos',informativos:'screenInformativos',simulacao:'screenSimulacao'}[t];
+  const target={rotas:'screenHome',postos:'screenPostos',oficinas:'screenOficinas',informativos:'screenInformativos',simulacao:'screenSimulacao'}[t];
   if(!target||_navStack[_navStack.length-1]===target){_dSyncNav();return;}
   while(_navStack.length>1)navPop();
   if(t==='postos')showPostos();
+  else if(t==='oficinas'&&typeof showOficinas==='function')showOficinas();
   else if(t==='informativos'&&typeof showInformativos==='function')showInformativos();
   else if(t==='simulacao'&&typeof showSimulacao==='function')showSimulacao();
   _dSyncNav();
 }
 function _dSyncNav(){
   const top=_navStack[_navStack.length-1];
-  const cur=top==='screenPostos'?'postos':top==='screenInformativos'?'informativos':top==='screenSimulacao'?'simulacao':top==='screenHome'?'rotas':'';
+  const cur=top==='screenPostos'?'postos':top==='screenOficinas'?'oficinas':top==='screenInformativos'?'informativos':top==='screenSimulacao'?'simulacao':top==='screenHome'?'rotas':'';
   document.body.classList.toggle('d-inf-on',cur==='informativos'); // troca as regiões da sidebar pelas dos informativos
   document.querySelectorAll('#dSidebar .dsb-nav').forEach(b=>{
     const on=b.dataset.nav===cur;b.classList.toggle('active',on);

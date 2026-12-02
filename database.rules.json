@@ -349,6 +349,46 @@
       }
     },
 
+    // ─────────────────────────────────────────────────────────────
+    // /oficinas/{id} — Oficinas, lavajatos, socorro e borracharias
+    //   • Leitura: qualquer usuário autenticado (motoristas veem lista e mapa)
+    //   • Escrita (criar/editar/excluir): apenas admin
+    //   tipos = 'lav' | 'ofi' | 'soc' | 'bor' separados por vírgula
+    // ─────────────────────────────────────────────────────────────
+    "oficinas": {
+      ".read":  "auth !== null",
+      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+
+      "$ofcId": {
+        ".validate": "newData.hasChildren(['tipos', 'cidade', 'uf', 'ts'])",
+        "tipos":       { ".validate": "newData.isString() && newData.val().length <= 15 && newData.val().matches(/^(lav|ofi|soc|bor)(,(lav|ofi|soc|bor))*$/)" },
+        "nome":        { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "cidade":      { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100" },
+        "uf":          { ".validate": "newData.isString() && newData.val().length === 2" },
+        "ref":         { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "responsavel": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "telefone":    { ".validate": "newData.isString() && newData.val().length <= 30" },
+        "descricao":   { ".validate": "newData.isString() && newData.val().length <= 1000" },
+        "link":        { ".validate": "newData.isString() && newData.val().length <= 500" },
+        "precos": {
+          "$i": {
+            ".validate": "newData.hasChildren(['r'])",
+            "r": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+            "v": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "$outrosCampos": { ".validate": false }
+          }
+        },
+        "lat":       { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng":       { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "geoLink":   { ".validate": "newData.isString() && newData.val().length <= 500" },
+        "geoFonte":  { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "geoFalhou": { ".validate": "newData.isBoolean()" },
+        "criadoEm":  { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "ts":        { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "$outrosCampos": { ".validate": false }
+      }
+    },
+
     // /precos/{chave do posto} — preço do diesel lançado pelo admin
     //   • Leitura: qualquer usuário autenticado (futuro plano do motorista)
     //   • Escrita: apenas admin · data = momento do lançamento

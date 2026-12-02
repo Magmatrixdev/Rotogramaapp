@@ -1,0 +1,81 @@
+/* ═══ OFICINAS E LAVAJATO — reaproveita o visual .pst-* da aba Postos ═══ */
+#screenOficinas{display:flex;flex-direction:column;height:100%;overflow:hidden;background:#f4f4f2;font-family:'Barlow',system-ui,sans-serif;color:#1c1c1c}
+#screenOficinas button,#screenOficinas input{font:inherit}
+#screenOficinas [hidden]{display:none!important}
+#screenOficinas .pst-main{overscroll-behavior-y:contain}
+body.desktop-mode #screenOficinas{z-index:10;background:#f4f3f1}
+
+/* card */
+.ofc-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.ofc-tags .pst-pill{font-size:12px;padding:3px 9px 3px 7px}
+.ofc-warn{display:inline-flex;align-items:center;font:700 11px 'Barlow',system-ui,sans-serif;color:#92400e;background:#fef3e2;border-radius:6px;padding:2px 6px}
+.ofc-ref{margin-top:3px;font-size:13px;font-weight:600;color:#3a3a38}
+.ofc-precos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:12px 15px 0}
+.ofc-preco{background:#f4f4f2;border:1px solid #e4e2dd;border-radius:10px;padding:7px 9px;min-width:0}
+.ofc-preco-l{font-size:11px;font-weight:600;color:#6b6a66;line-height:1.2;word-break:break-word}
+.ofc-preco-v{font:800 19px/1.15 'Barlow Condensed',system-ui,sans-serif;color:#1c1c1c;word-break:break-word}
+.ofc-preco-v--pend{font-size:15px;color:#8a8984}
+.ofc-desc{margin:12px 15px 0;font-size:14px;color:#3a3a38;line-height:1.35}
+.ofc-contato{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 15px 0;font-size:13px;color:#6b6a66}
+.ofc-contato i{font-size:14px}
+.ofc-contato b{color:#3a3a38}
+.pst-go.ofc-go-call{background:#c41a1b}
+.pst-go.ofc-go-call:active{background:#a51516}
+.pst-ico{text-decoration:none}
+.pst-ico.ofc-wa{border-color:#cfe9d8;background:#effaf3;color:#15803d}
+.ofc-import{margin-top:14px;display:inline-flex;align-items:center;gap:8px;border:0;background:#1c1c1c;color:#fff;border-radius:12px;padding:0 16px;min-height:46px;font:800 16px 'Barlow Condensed',system-ui,sans-serif;cursor:pointer}
+.ofc-import i{font-size:18px}
+.ofc-import:disabled{opacity:.6}
+/* ficha do mapa */
+.pst-map-sheet .ofc-precos{padding:0}
+.pst-map-sheet .pst-ms-acoes .pst-ico{width:46px;height:46px}
+
+/* modo mapa no celular (mesmo da aba Postos) */
+#screenOficinas.pst-modo-mapa .pst-hero{padding-bottom:12px}
+#screenOficinas.pst-modo-mapa .pst-hero-stats,
+#screenOficinas.pst-modo-mapa .pst-hero-road,
+#screenOficinas.pst-modo-mapa .pst-hero-title{display:none}
+#screenOficinas.pst-modo-mapa .pst-search{margin-top:12px;height:44px}
+#screenOficinas.pst-modo-mapa .pst-hero-kicker{font-size:0}
+#screenOficinas.pst-modo-mapa .pst-hero-kicker::before{content:'OFICINAS · MAPA';font-size:15px;letter-spacing:1px;color:#fff}
+#screenOficinas.pst-modo-mapa .pst-main{flex:none;overflow:visible;padding-bottom:0}
+#screenOficinas.pst-modo-mapa .pst-filters{padding:10px 0 10px}
+#screenOficinas.pst-modo-mapa #ofcListContainer{display:none}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-main{padding-bottom:0}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-filters{padding-bottom:0}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-hero-title{display:block;margin-top:4px;font-size:28px}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-hero-kicker{font-size:11px}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-hero-kicker::before{content:none}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-hero{padding:16px 22px}
+body.desktop-mode #screenOficinas.pst-modo-mapa .pst-mapwrap{min-height:600px}
+body.desktop-mode #screenOficinas .pst-map-legenda{max-width:calc(100% - 90px)}
+
+/* formulário (admin) */
+.ofc-form textarea{padding:10px 12px;border:1px solid #d5d3cf;border-radius:8px;font:14px 'Barlow',sans-serif;color:#1c1c1c;outline:none;resize:vertical}
+.ofc-form textarea:focus{border-color:#1c1c1c}
+.ofc-form-row{display:flex;gap:10px}
+.ofc-form-row .postos-form-field{min-width:0}
+.ofc-form .postos-form-field input,.ofc-form .postos-form-field select,.ofc-form textarea{width:100%;box-sizing:border-box}
+.ofc-form .ofc-preco-row input{width:auto}
+.ofc-tipos-fs{border:0;margin:0;padding:0;min-width:0}
+.ofc-tipos-fs legend,.ofc-lbl{font-size:11px;font-weight:700;color:#6b6a66;text-transform:uppercase;letter-spacing:.4px;padding:0;margin-bottom:6px}
+.ofc-lbl small{text-transform:none;font-weight:600;letter-spacing:0}
+.ofc-tipos-opts{display:flex;flex-wrap:wrap;gap:7px}
+.ofc-tipo-opt{position:relative;cursor:pointer;text-transform:none!important;letter-spacing:0!important}
+.ofc-tipo-opt input{position:absolute;opacity:0;width:1px;height:1px}
+.ofc-tipo-opt span{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:999px;border:1.5px solid #e4e2dd;background:#fff;color:#3a3a38;font:700 15px 'Barlow Condensed',system-ui,sans-serif}
+.ofc-tipo-opt span i{width:9px;height:9px;border-radius:50%}
+.ofc-tipo-opt input:checked+span{background:#1c1c1c;border-color:#1c1c1c;color:#fff}
+.ofc-tipo-opt input:focus-visible+span{outline:2px solid #1a6fb5;outline-offset:2px}
+.ofc-precos-ed{display:flex;flex-direction:column;gap:8px}
+.ofc-preco-row{display:flex;align-items:center;gap:6px}
+.ofc-preco-row input{min-width:0;padding:10px 10px;border:1px solid #d5d3cf;border-radius:8px;font:14px 'Barlow',sans-serif;color:#1c1c1c;outline:none}
+.ofc-preco-row input:focus{border-color:#1c1c1c}
+.ofc-pr-r{flex:1.4}
+.ofc-pr-v{flex:1}
+.ofc-pr-rs{font-size:13px;font-weight:700;color:#6b6a66}
+.ofc-pr-x{width:40px;height:40px;flex:none;border:0;border-radius:8px;background:#f4f4f2;color:#6b6a66;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+.ofc-add-preco{align-self:flex-start;display:flex;align-items:center;gap:6px;margin-top:8px;border:1.5px dashed #c9c6bf;background:#fff;color:#3a3a38;border-radius:10px;padding:0 12px;min-height:40px;font:700 14px 'Barlow',sans-serif;cursor:pointer}
+.ofc-del{flex:none;width:48px;border:1.5px solid #f3cfcf;background:#fff5f5;color:#c41a1b;border-radius:10px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+body.desktop-mode .ofc-del:hover{background:#ffeaea}
+body.desktop-mode .ofc-add-preco:hover{border-color:#9a9894}
