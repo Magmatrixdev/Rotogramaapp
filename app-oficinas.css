@@ -37,7 +37,7 @@ body.desktop-mode #screenOficinas{z-index:10;background:#f4f3f1}
 #screenOficinas.pst-modo-mapa .pst-hero-title{display:none}
 #screenOficinas.pst-modo-mapa .pst-search{margin-top:12px;height:44px}
 #screenOficinas.pst-modo-mapa .pst-hero-kicker{font-size:0}
-#screenOficinas.pst-modo-mapa .pst-hero-kicker::before{content:'OFICINAS · MAPA';font-size:15px;letter-spacing:1px;color:#fff}
+#screenOficinas.pst-modo-mapa .pst-hero-kicker::before{content:'SERVIÇOS · MAPA';font-size:15px;letter-spacing:1px;color:#fff}
 #screenOficinas.pst-modo-mapa .pst-main{flex:none;overflow:visible;padding-bottom:0}
 #screenOficinas.pst-modo-mapa .pst-filters{padding:10px 0 10px}
 #screenOficinas.pst-modo-mapa #ofcListContainer{display:none}
@@ -83,3 +83,13 @@ body.desktop-mode .ofc-add-preco:hover{border-color:#9a9894}
 .ofc-seed-aviso>b{font-size:14px;color:#3d2e00}
 .ofc-seed-aviso .ofc-import{margin-top:8px}
 body.desktop-mode .ofc-seed-aviso{max-width:1180px;box-sizing:border-box}
+
+/* ═══ Pinos do mapa com ícone por tipo de serviço (v103) ═══ */
+.ofc-pin{position:relative;width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer}
+.ofc-pin .ti{font-size:16px;line-height:1}
+.ofc-pin-n{position:absolute;top:-6px;right:-8px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#1c1c1c;color:#fff;border:1.5px solid #fff;font:700 9px/13px 'Barlow',system-ui,sans-serif;text-align:center;box-sizing:border-box}
+.ofc-pin-sel{position:relative}
+.ofc-pin-sel .ofc-pin-sel-ico{position:absolute;left:50%;bottom:17px;transform:translateX(-50%);color:#fff;font-size:15px;line-height:1}
+.ofc-legenda span{display:inline-flex;align-items:center;gap:5px}
+.ofc-legenda b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;color:#fff;flex-shrink:0}
+.ofc-legenda b .ti{width:auto;height:auto;border-radius:0;display:inline;font-size:11px;line-height:1}

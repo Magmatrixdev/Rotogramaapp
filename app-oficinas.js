@@ -1,4 +1,4 @@
-// ═══ OFICINAS E LAVAJATO ═══
+// ═══ SERVIÇOS (tela antes chamada "Oficinas e Lavajato") ═══
 // Mockup aprovado "Oficinas e Lavajato — Mockup" (02/12/2026): mesma linguagem da aba Postos
 // (hero escuro, chips por tipo, agrupado por UF, botão Lista | Mapa).
 // Leitura: todos os usuários logados. Cadastro/edição/exclusão: SOMENTE admin
@@ -427,11 +427,14 @@ function _ofcCriarMapa(){
 }
 function _ofcIcone(p){
   if(_ofcSel===p.id){
-    return L.divIcon({className:'pst-pin-sel',iconSize:[34,42],iconAnchor:[17,41],
-      html:'<span class="pst-pin-lbl">'+_ofcEsc(_ofcTitulo(p))+'</span><svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path d="M17 41C17 41 32 25.5 32 16A15 15 0 0 0 2 16C2 25.5 17 41 17 41Z" fill="#DC2626" stroke="#fff" stroke-width="3"/><circle cx="17" cy="16" r="5.5" fill="#fff"/></svg>'});
+    const ts=OFC_TIPOS[_ofcTipos(p)[0]]||OFC_TIPOS.ofi;
+    return L.divIcon({className:'pst-pin-sel ofc-pin-sel',iconSize:[34,42],iconAnchor:[17,41],
+      html:'<span class="pst-pin-lbl">'+_ofcEsc(_ofcTitulo(p))+'</span><svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path d="M17 41C17 41 32 25.5 32 16A15 15 0 0 0 2 16C2 25.5 17 41 17 41Z" fill="'+ts.dot+'" stroke="#fff" stroke-width="3"/></svg><i class="ti '+ts.ico+' ofc-pin-sel-ico" aria-hidden="true"></i>'});
   }
-  const t=OFC_TIPOS[_ofcTipos(p)[0]]||OFC_TIPOS.ofi;
-  return L.divIcon({className:'',iconSize:[20,20],iconAnchor:[10,10],html:'<div class="pst-pin" style="background:'+t.dot+'"></div>'});
+  // Pino com o ícone do tipo de serviço (o 1º tipo define cor e ícone; "+N" quando o local tem mais de um)
+  const tps=_ofcTipos(p),t=OFC_TIPOS[tps[0]]||OFC_TIPOS.ofi;
+  const extra=tps.length>1?'<span class="ofc-pin-n">+'+(tps.length-1)+'</span>':'';
+  return L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:'<div class="ofc-pin" style="background:'+t.dot+'"><i class="ti '+t.ico+'" aria-hidden="true"></i>'+extra+'</div>'});
 }
 
 function _ofcMapaDesenhar(vis,todos){
