@@ -1,4 +1,4 @@
-const CACHE = 'rotograma-v19';
+const CACHE = 'rotograma-v20';
 const STATIC = [
   './manifest.json',
   './icon-192.png',
@@ -40,7 +40,7 @@ try {
       badge: './icon-192.png',
       tag: 'rot-' + (d.id || Date.now()),
       renotify: true,
-      data: { tipo: d.tipo || '', rota: d.rota || '', id: d.id || '' }
+      data: { tipo: d.tipo || '', rota: d.rota || '', titulo: d.titulo || '', id: d.id || '' }
     });
   });
 } catch (e) {
@@ -133,14 +133,17 @@ self.addEventListener('fetch', e => {
 // Notification click: foca ou abre o app, indo direto para a rota do aviso
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const rota = e.notification.data?.rota || '';
-  const tipo = e.notification.data?.tipo || e.notification.data?.type || '';
-  const alvo = tipo === 'info' ? './#informativos' : rota ? './#rota=' + encodeURIComponent(rota) : './';
+  const dados = e.notification.data || {};
+  const tipo = dados.tipo || dados.type || '';
+  // Destino por tipo; avisos de rota (new/edit/alert) usam o id ou o nome da rota (título)
+  const telas = { info: '#informativos', servicos: '#servicos', postos: '#postos' };
+  const rota = dados.rota || (['new', 'edit', 'alert'].includes(tipo) ? (dados.titulo || '') : '');
+  const alvo = telas[tipo] ? './' + telas[tipo] : rota ? './#rota=' + encodeURIComponent(rota) : './';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
       if (clients.length > 0) {
         const c = clients[0];
-        if ((rota || tipo === 'info') && 'navigate' in c) return c.navigate(alvo).then(w => w && w.focus()).catch(() => c.focus());
+        if (alvo !== './' && 'navigate' in c) return c.navigate(alvo).then(w => w && w.focus()).catch(() => c.focus());
         return c.focus();
       }
       return self.clients.openWindow(alvo);

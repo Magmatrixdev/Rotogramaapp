@@ -246,24 +246,29 @@ function checkDeepLink(){return false;} // deep links desativados com nova naveg
 
 function _handleDeepLink(){
   const hash=location.hash||'';
-  if(hash==='#informativos'){
+  if(hash==='#informativos'||hash==='#servicos'||hash==='#postos'){
     history.replaceState(null,'',location.pathname);
-    if(typeof _openInformativos==='function')_openInformativos();
+    if(typeof _notifGoTo==='function')_notifGoTo({tela:hash.slice(1)});
+    else if(hash==='#informativos'&&typeof _openInformativos==='function')_openInformativos();
     return true;
   }
   if(!hash.startsWith('#rota='))return false;
   const rotaId=decodeURIComponent(hash.replace('#rota=',''));
   if(!rotaId)return false;
+  if(typeof routes==='undefined'||!Array.isArray(routes)||!routes.length)return false; // rotas ainda carregando: tenta de novo quando chegarem
   const idx=routes.findIndex(r=>r.id===rotaId);
   if(idx<0){
     const idx2=routes.findIndex(r=>r.nome.toLowerCase().includes(rotaId.toLowerCase()));
     if(idx2<0){showToast('❌ Rota não encontrada: '+rotaId,'#fe2627');return false;}
     currentRouteIdx=idx2;
   }else{currentRouteIdx=idx;}
-  const el=document.getElementById('routeContent');
-  if(el)el.innerHTML=renderRoute(routes[currentRouteIdx]);
-  navPush('screenRoute');
   history.replaceState(null,'',location.pathname);
+  if(typeof _notifGoTo==='function')_notifGoTo({tela:'rota',idx:currentRouteIdx});
+  else{
+    const el=document.getElementById('routeContent');
+    if(el)el.innerHTML=renderRoute(routes[currentRouteIdx]);
+    navPush('screenRoute');
+  }
   return true;
 }
 

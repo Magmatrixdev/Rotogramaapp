@@ -15,7 +15,7 @@ function _maybeShowNative(notif){
   navigator.serviceWorker.ready.then(reg=>{
     reg.showNotification('Rotogramas — Confiança',{
       body,icon:'./icon-192.png',badge:'./icon-192.png',
-      tag:'rot-'+notif.id,data:{type:notif.type,tipo:notif.type}
+      tag:'rot-'+notif.id,data:{type:notif.type,tipo:notif.type,titulo:notif.route||''}
     });
   }).catch(()=>{});
 }
@@ -121,6 +121,8 @@ const _NTF_SVG={
   route:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4z"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg>',
   posto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 11h1a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0v-7l-3 -3"/><path d="M4 20v-14a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v14"/><path d="M3 20l12 0"/><path d="M18 7v1a1 1 0 0 0 1 1h1"/><path d="M4 11l10 0"/></svg>',
   info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 0 1 0 6"/><path d="M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5"/><path d="M12 8h0l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8"/></svg>',
+  tool:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5"/></svg>',
+  go:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l10 -10"/></svg>',
   checks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12l5 5l10 -10"/><path d="M2 12l5 5m5 -5l5 -5"/></svg>'
 };
@@ -132,7 +134,8 @@ function _notifParts(n){
   const detail=i>0?msg.slice(i+1).trim().replace(/\s+-\s+/g,' · '):'';
   const a=action.toLowerCase();
   let kind='edit';
-  if(n.type==='info'||a.startsWith('novo informativo')||a.startsWith('informativo '))kind='info';
+  if(n.type==='servicos')kind='servicos';
+  else if(n.type==='info'||a.startsWith('novo informativo')||a.startsWith('informativo '))kind='info';
   else if(a.startsWith('posto adicionado'))kind='add';
   else if(a.startsWith('posto removido'))kind='rem';
   else if(n.type==='new'||a.startsWith('nova rota'))kind='route';
@@ -176,12 +179,13 @@ function renderNotifList(){
     if(g!==lastGroup){h+=`<div class="ntf-group">${g}</div>`;lastGroup=g;}
     const isRead=read.includes(n.id);
     const p=_notifParts(n);
-    const icon=p.kind==='add'||p.kind==='rem'?_NTF_SVG.posto:p.kind==='route'?_NTF_SVG.route:p.kind==='info'?_NTF_SVG.info:_NTF_SVG.edit;
+    const icon=p.kind==='add'||p.kind==='rem'?_NTF_SVG.posto:p.kind==='route'?_NTF_SVG.route:p.kind==='info'?_NTF_SVG.info:p.kind==='servicos'?_NTF_SVG.tool:_NTF_SVG.edit;
+    const dest=_notifDest(n);
     const sign=p.kind==='add'?'+':p.kind==='rem'?'−':'';
     const route=n.route||'';
     const ago=_timeAgo(n.ts);
     const aria=route+': '+p.action+(p.detail?', '+p.detail:'')+(ago?', '+ago:'')+(isRead?'':', não lido');
-    h+=`<button class="ntf-item${isRead?'':' unread'}" aria-label="${esc(aria)}" onclick="event.stopPropagation();_notifItemClick('${n.id}','${p.kind}')">
+    h+=`<button class="ntf-item${isRead?'':' unread'}" aria-label="${esc(aria)}" onclick="event.stopPropagation();_notifItemClick('${n.id}')">
       <span class="ntf-ic ntf-k-${p.kind}">${icon}${sign?'<span class="ntf-sign"></span>':''}</span>
       <span class="ntf-body">
         <span class="ntf-route" title="${esc(route)}">${esc(route)}</span>
@@ -190,19 +194,72 @@ function renderNotifList(){
         <span class="ntf-time">${esc(ago)}</span>
       </span>
       ${isRead?'':'<span class="ntf-dot"></span>'}
+      ${dest?`<span class="ntf-go" title="${esc(_NOTIF_DEST_LABEL[dest.tela]||'Abrir')}">${_NTF_SVG.go}</span>`:''}
     </button>`;
   });
   el.innerHTML=h;
 }
 
-// Clique no aviso: marca como lido; se for informativo, abre a tela de Informativos
-function _notifItemClick(id,kind){
-  markNotifRead(id);
-  if(kind!=='info')return;
+// ═══ DESTINO DO AVISO ═══
+// Cada aviso leva para a tela do assunto: rota alterada → a rota; informativo →
+// Informativos; novidade de serviços → Serviços; posto → Postos.
+// O destino sai do campo tipo (ex.: 'info', 'servicos', 'postos') ou, para avisos
+// de rota, do título (= nome da rota). Mesmo mapa usado no sw.js (push).
+const _NOTIF_DEST_LABEL={informativos:'Abrir Informativos',servicos:'Abrir Serviços',postos:'Abrir Postos',rota:'Abrir rota'};
+const _NOTIF_TIPO_TELA={info:'informativos',servicos:'servicos',postos:'postos'};
+function _notifRouteIdx(nome){
+  if(!nome||typeof routes==='undefined'||!Array.isArray(routes))return -1;
+  const alvo=String(nome).trim().toLowerCase();
+  let i=routes.findIndex(r=>r&&r.id===nome);
+  if(i<0)i=routes.findIndex(r=>r&&String(r.nome||'').trim().toLowerCase()===alvo);
+  return i;
+}
+function _notifDest(n){
+  if(!n)return null;
+  const tela=_NOTIF_TIPO_TELA[n.type];
+  if(tela)return {tela};
+  if(_notifParts(n).kind==='info')return {tela:'informativos'};
+  const idx=_notifRouteIdx(n.route);
+  return idx>=0?{tela:'rota',idx}:null;
+}
+function _closeNotifPanel(){
   notifPanelOpen=false;
   const panel=document.getElementById('notifPanel');
   if(panel){panel.className='notif-panel';if(IS_DESKTOP())panel.style.display='none';}
-  _openInformativos();
+}
+// Abre a tela de destino (usado pelo clique no aviso e pelos deep links do push)
+function _notifGoTo(dest){
+  if(!dest)return false;
+  if(dest.tela==='informativos'){_openInformativos();return true;}
+  if(dest.tela==='servicos'){
+    if(IS_DESKTOP()&&typeof dNavGo==='function')dNavGo('oficinas');
+    else if(typeof bnavGoOficinas==='function')bnavGoOficinas();
+    return true;
+  }
+  if(dest.tela==='postos'){
+    if(IS_DESKTOP()&&typeof dNavGo==='function')dNavGo('postos');
+    else if(typeof bnavGoPostos==='function')bnavGoPostos();
+    return true;
+  }
+  if(dest.tela==='rota'&&dest.idx>=0&&typeof routes!=='undefined'&&routes[dest.idx]){
+    const top=_navStack[_navStack.length-1];
+    if(top!=='screenHome'){
+      if(IS_DESKTOP()&&typeof dNavGo==='function')dNavGo('rotas');
+      else if(typeof showHome==='function'){window._homeInstant=true;try{showHome();}finally{window._homeInstant=false;}}
+    }
+    showRoute(dest.idx);
+    return true;
+  }
+  return false;
+}
+// Clique no aviso: marca como lido e leva para a tela do assunto
+function _notifItemClick(id){
+  markNotifRead(id);
+  const n=notifications.find(x=>x.id===id);
+  const dest=_notifDest(n);
+  if(!dest)return;
+  _closeNotifPanel();
+  _notifGoTo(dest);
 }
 function _openInformativos(){
   if(IS_DESKTOP()&&typeof dNavGo==='function')dNavGo('informativos');
