@@ -42,8 +42,20 @@ function _ofcValor(v){
   if(/^\d+([.,]\d{1,2})?$/.test(s))return {txt:'R$ '+s.replace('.',','),pend:false};
   return {txt:s,pend:false};
 }
+// Reserva: enquanto o banco estiver vazio (ou sem permissão publicada), a tela mostra
+// os locais da planilha (oficinas-seed.json) só para leitura. Depois da importação o banco manda.
+var _ofcSeed=null,_ofcSeedP=null;
+function _ofcCarregarSeed(){
+  if(_ofcSeed||_ofcSeedP)return;
+  _ofcSeedP=fetch('oficinas-seed.json?v='+(typeof APP_VERSION!=='undefined'?APP_VERSION:0))
+    .then(r=>r.ok?r.json():null)
+    .then(j=>{_ofcSeed=j||null;if(_ofcVisivel())renderOficinas();})
+    .catch(()=>{_ofcSeedP=null;});
+}
+function _ofcUsandoSeed(){return !!(_ofcSeed&&!Object.keys(oficinas||{}).length);}
 function _ofcLista(){
-  return Object.entries(oficinas||{}).map(([id,v])=>Object.assign({id},v||{}))
+  const src=_ofcUsandoSeed()?_ofcSeed:oficinas;
+  return Object.entries(src||{}).map(([id,v])=>Object.assign({id},v||{},src===_ofcSeed?{_seed:true}:{}))
     .sort((a,b)=>(a.uf||'').localeCompare(b.uf||'')||(a.cidade||'').localeCompare(b.cidade||'','pt')||_ofcTitulo(a).localeCompare(_ofcTitulo(b),'pt'));
 }
 
@@ -66,6 +78,7 @@ function _ofcVisivel(){return typeof _navStack!=='undefined'&&_navStack[_navStac
 function showOficinas(){
   navPush('screenOficinas');
   initOficinasListener();
+  _ofcCarregarSeed();
   _ofcAplicarModo();
   renderOficinas();
   updateBottomNav('Oficinas');
@@ -95,6 +108,8 @@ function _ofcFiltradas(){
 function renderOficinas(){
   const cont=document.getElementById('ofcListContainer');
   if(!cont)return;
+  initOficinasListener(); // tenta de novo se o banco não estava pronto ao abrir a tela
+  _ofcCarregarSeed();
   const todos=_ofcLista();
   const vis=_ofcFiltradas();
   const adm=_ofcIsAdmin();
@@ -124,11 +139,14 @@ function renderOficinas(){
   if(adm){
     html+=`<div class="pst-admin-bar"><div class="pst-sec-label">GERENCIAR LOCAIS</div><button type="button" class="pst-add" onclick="showOficinaForm()"><i class="ti ti-plus" aria-hidden="true"></i><span>Adicionar local</span></button></div>`;
   }
-  if(_ofcNegado){
+  if(_ofcUsandoSeed()&&adm){
+    html+=`<div class="ofc-seed-aviso"><b>Dados da planilha (ainda não salvos no banco)</b><span>${_ofcNegado?'Publique as regras do banco (<b>firebase deploy --only database</b>) e depois importe para poder editar e ver no mapa.':'Importe para poder editar, excluir e ver os locais no mapa.'}</span>${_ofcNegado?'':`<button type="button" class="ofc-import" onclick="ofcImportarPlanilha(this)"><i class="ti ti-file-import" aria-hidden="true"></i>Importar ${todos.length} locais da planilha</button>`}</div>`;
+  }
+  if(_ofcNegado&&!_ofcUsandoSeed()){
     html+=`<div class="pst-empty"><i class="ti ti-lock" aria-hidden="true"></i><div class="pst-empty-t">Lista indisponível</div><div class="pst-empty-s">${adm?'As regras do banco ainda não foram publicadas (nó oficinas). Rode <b>firebase deploy --only database</b>.':'Tente de novo em alguns minutos.'}</div></div>`;
     cont.innerHTML=html;return;
   }
-  if(!_ofcCarregou){
+  if(!_ofcCarregou&&!_ofcUsandoSeed()){
     cont.innerHTML=html+`<div class="pst-empty"><i class="ti ti-loader-2 pst-spin" aria-hidden="true"></i><div class="pst-empty-t">Carregando…</div></div>`;return;
   }
   if(!todos.length){
@@ -173,7 +191,7 @@ function buildOficinaCard(o){
   let acoes=go;
   if(dig&&o.link)acoes+=`<a class="pst-ico" href="tel:+55${dig}" aria-label="Ligar para ${_ofcEsc(_ofcTitulo(o))}"><i class="ti ti-phone" aria-hidden="true"></i></a>`;
   if(dig)acoes+=`<a class="pst-ico ofc-wa" href="https://wa.me/55${dig}" target="_blank" rel="noopener" aria-label="WhatsApp de ${_ofcEsc(_ofcTitulo(o))}"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i></a>`;
-  if(adm)acoes+=`<button type="button" class="pst-ico" onclick="showOficinaForm('${o.id}')" aria-label="Editar ${_ofcEsc(_ofcTitulo(o))}"><i class="ti ti-pencil" aria-hidden="true"></i></button>`;
+  if(adm&&!o._seed)acoes+=`<button type="button" class="pst-ico" onclick="showOficinaForm('${o.id}')" aria-label="Editar ${_ofcEsc(_ofcTitulo(o))}"><i class="ti ti-pencil" aria-hidden="true"></i></button>`;
   return `<article class="pst-card ofc-card" data-id="${o.id}">
     <div class="pst-head">
       <div class="pst-pump"><i class="ti ${t0.ico}" aria-hidden="true"></i></div>
@@ -205,7 +223,7 @@ async function ofcImportarPlanilha(btn){
     await db.ref('oficinas').update(upd);
     if(typeof showToast==='function')showToast(Object.keys(upd).length+' locais importados','#1a7f37');
   }catch(e){
-    if(btn){btn.disabled=false;btn.lastChild.textContent='Importar 23 locais da planilha';}
+    if(btn){btn.disabled=false;btn.lastChild.textContent='Importar locais da planilha';}
     alert('Erro ao importar: '+((e&&e.message)||e));
   }
 }
@@ -406,7 +424,7 @@ function _ofcMapaDesenhar(vis,todos){
     bs.hidden=!sem.length||web;
     bs.innerHTML='<i class="ti ti-map-pin-off" aria-hidden="true"></i>'+sem.length+' fora do mapa';
   }
-  if(_ofcIsAdmin())_ofcAutoResolver(todos);
+  if(_ofcIsAdmin()&&!_ofcUsandoSeed())_ofcAutoResolver(todos);
 
   const msg=document.getElementById('ofcMapMsg');
   if(!window.L||!L.markerClusterGroup){
@@ -482,7 +500,7 @@ function _ofcFicha(p){
     +((p.responsavel||dig)?'<div class="pst-ms-rotas"><b>Contato:</b> '+_ofcEsc(p.responsavel||'')+(dig?' · '+_ofcEsc(_ofcTelFmt(p.telefone)):'')+'</div>':'')
     +'<div class="pst-ms-acoes"><a class="pst-go" href="'+_ofcEsc(href)+'" target="_blank" rel="noopener"><i class="ti ti-navigation" aria-hidden="true"></i>Como chegar</a>'
     +(dig?'<a class="pst-ico" href="tel:+55'+dig+'" aria-label="Ligar"><i class="ti ti-phone" aria-hidden="true"></i></a><a class="pst-ico ofc-wa" href="https://wa.me/55'+dig+'" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i></a>':'')
-    +(_ofcIsAdmin()?'<button type="button" class="pst-ico" onclick="showOficinaForm(\''+p.id+'\')" aria-label="Editar"><i class="ti ti-pencil" aria-hidden="true"></i></button>':'')
+    +(_ofcIsAdmin()&&!p._seed?'<button type="button" class="pst-ico" onclick="showOficinaForm(\''+p.id+'\')" aria-label="Editar"><i class="ti ti-pencil" aria-hidden="true"></i></button>':'')
     +'</div>';
   box.hidden=false;
   document.getElementById('ofcMapWrap')?.classList.add('pst-com-ficha');
