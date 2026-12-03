@@ -762,10 +762,11 @@ function _pstIcone(p){
   const cor=_PST_PINO[getCartaoKey(p.cartao)];
   if(_pstSel===p._gk){
     return L.divIcon({className:'pst-pin-sel',iconSize:[34,42],iconAnchor:[17,41],
-      html:'<span class="pst-pin-lbl">'+_pstEsc(p.nome)+'</span><svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path d="M17 41C17 41 32 25.5 32 16A15 15 0 0 0 2 16C2 25.5 17 41 17 41Z" fill="#DC2626" stroke="#fff" stroke-width="3"/><circle cx="17" cy="16" r="5.5" fill="#fff"/></svg>'});
+      html:'<span class="pst-pin-lbl">'+_pstEsc(p.nome)+'</span><svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path d="M17 41C17 41 32 25.5 32 16A15 15 0 0 0 2 16C2 25.5 17 41 17 41Z" fill="#DC2626" stroke="#fff" stroke-width="3"/></svg><i class="ti ti-gas-station pst-pin-sel-ico" aria-hidden="true"></i>'});
   }
-  if(_pstEhNovo(p))return L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:'<div class="pst-pin-novo"><span class="p"></span><span class="c"></span></div>'});
-  return L.divIcon({className:'',iconSize:[20,20],iconAnchor:[10,10],html:'<div class="pst-pin" style="background:'+cor+'"></div>'});
+  // pino com ícone de bomba de combustível (cor = cartão; verde pulsando = posto novo)
+  if(_pstEhNovo(p))return L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:'<div class="pst-pin-novo"><span class="p"></span><span class="c"><i class="ti ti-gas-station" aria-hidden="true"></i></span></div>'});
+  return L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:'<div class="pst-pin" style="background:'+cor+'"><i class="ti ti-gas-station" aria-hidden="true"></i></div>'});
 }
 
 // Chamado por renderPostosList no modo mapa

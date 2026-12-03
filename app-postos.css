@@ -234,15 +234,17 @@ body.desktop-mode .postos-form-save:hover{background:#333}
 .pst-map .leaflet-control-attribution{font-size:10px}
 
 /* pinos */
-.pst-pin{width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);box-sizing:border-box;cursor:pointer}
-.pst-pin-novo{position:relative;width:24px;height:24px}
+.pst-pin{width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff}
+.pst-pin .ti,.pst-pin-novo .ti{font-size:16px;line-height:1}
+.pst-pin-novo{position:relative;width:30px;height:30px}
 .pst-pin-novo span{position:absolute;inset:0;border-radius:50%}
 .pst-pin-novo .p{background:#22C55E;animation:pstPulse 1.6s ease-out infinite}
-.pst-pin-novo .c{background:#16A34A;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pst-pin-novo .c{background:#16A34A;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#fff}
 @keyframes pstPulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.8);opacity:0}}
 @media (prefers-reduced-motion:reduce){.pst-pin-novo .p{animation:none;opacity:.3}}
 .pst-pin-sel{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-end}
 .pst-pin-sel svg{flex-shrink:0;filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))}
+.pst-pin-sel .pst-pin-sel-ico{position:absolute;left:50%;bottom:17px;transform:translateX(-50%);color:#fff;font-size:15px;line-height:1}
 .pst-pin-lbl{position:absolute;bottom:46px;left:50%;transform:translateX(-50%);background:#1c1c1c;color:#fff;font:700 12px 'Barlow',system-ui,sans-serif;padding:4px 8px;border-radius:8px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .pst-clu{display:flex!important;align-items:center;justify-content:center;background:rgba(28,28,28,.22);border-radius:50%}
 .pst-clu div{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1c1c1c;color:#fff;font:800 14px 'Barlow Condensed',system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);box-sizing:border-box}
