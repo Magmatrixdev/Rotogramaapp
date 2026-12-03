@@ -339,7 +339,7 @@ function deleteOficina(id){
 
 // ═══ MAPA ═══
 var _ofcMapa=null,_ofcCluster=null,_ofcCamada=null,_ofcFundoIdx=0,_ofcEu=null;
-var _ofcPontos=[],_ofcSel=null,_ofcAjustou=false;
+var _ofcPontos=[],_ofcSel=null,_ofcAjustou=false,_ofcAssin=null,_ofcSegueT=null;
 var _ofcResolvendo={},_ofcFnOff=false;
 
 function _ofcCoord(o){
@@ -471,13 +471,20 @@ function _ofcMapaDesenhar(vis,todos){
   const sel=_ofcPontos.find(p=>p.id===_ofcSel);
   if(sel)_ofcFicha(sel);else{_ofcSel=null;_ofcEsconderFicha();}
   if(!_ofcAjustou&&_ofcPontos.length){_ofcAjustou=true;_ofcVerTodos(false);}
+  // mapa acompanha a busca/filtro: ao mudar o texto ou o tipo, enquadra os locais que sobraram
+  const assin=(document.getElementById('ofcSearch')?.value||'').trim().toLowerCase()+'|'+_ofcFiltro;
+  if(_ofcAssin!==null&&assin!==_ofcAssin){
+    clearTimeout(_ofcSegueT);
+    _ofcSegueT=setTimeout(()=>{if(_ofcMapa&&_ofcPontos.length)_ofcVerTodos(true);},350);
+  }
+  _ofcAssin=assin;
   _ofcListaLateral();
 }
 function _ofcVerTodos(animar){
   if(!_ofcMapa)return;
   const pts=_ofcPontos.map(p=>[p._lat,p._lng]);
   if(!pts.length)return;
-  if(pts.length===1)_ofcMapa.setView(pts[0],12,{animate:animar!==false});
+  if(pts.length===1)_ofcMapa.setView(pts[0],14,{animate:animar!==false});
   else _ofcMapa.fitBounds(L.latLngBounds(pts).pad(0.08),{animate:animar!==false,maxZoom:13});
 }
 function _ofcMinhaLocal(){

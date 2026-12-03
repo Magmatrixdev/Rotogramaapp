@@ -575,7 +575,7 @@ var _postosGeoArq={},_pstArqOn=false; // postos-geo.json: coordenadas já lidas,
 var _pstGeoOn=false,_pstGeoNegado=false;
 var _pstMapa=null,_pstCluster=null,_pstCamada=null,_pstFundoIdx=0,_pstEu=null;
 var _pstMapaPontos=[],_pstMapaSem=[],_pstSel=null,_pstVistos=null;
-var _pstLeafletP=null,_pstAjustou=false;
+var _pstLeafletP=null,_pstAjustou=false,_pstAssin=null,_pstSegueT=null;
 var _pstResolvendo={},_pstFnIndisponivel=false;
 
 function _geoKey(nome){
@@ -814,6 +814,13 @@ function _pstMapaDesenhar(visiveis,todos){
   if(sel)_pstFicha(sel);else{_pstSel=null;_pstEsconderFicha();}
 
   if(!_pstAjustou&&_pstMapaPontos.length){_pstAjustou=true;_pstVerTodos(false);}
+  // mapa acompanha a busca/filtro: ao mudar o texto ou o cartão, enquadra os postos que sobraram
+  const assin=(document.getElementById('postosSearch')?.value||'').trim().toLowerCase()+'|'+_postosFiltro;
+  if(_pstAssin!==null&&assin!==_pstAssin){
+    clearTimeout(_pstSegueT);
+    _pstSegueT=setTimeout(()=>{if(_pstMapa&&_pstMapaPontos.length)_pstVerTodos(true);},350);
+  }
+  _pstAssin=assin;
   if(chegou){
     _pstMapa.flyTo([chegou._lat,chegou._lng],Math.max(_pstMapa.getZoom(),10),{duration:1.1});
     _pstToast('Posto novo no mapa',chegou.nome+' · '+(chegou.cidade||'')+' — adicionado agora');
@@ -825,7 +832,7 @@ function _pstVerTodos(animar){
   if(!_pstMapa)return;
   const pts=_pstMapaPontos.map(p=>[p._lat,p._lng]);
   if(!pts.length)return;
-  if(pts.length===1)_pstMapa.setView(pts[0],12,{animate:animar!==false});
+  if(pts.length===1)_pstMapa.setView(pts[0],14,{animate:animar!==false});
   else _pstMapa.fitBounds(L.latLngBounds(pts).pad(0.08),{animate:animar!==false,maxZoom:13});
 }
 function _pstMinhaLocal(){
