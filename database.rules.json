@@ -15,13 +15,13 @@
     //   • .indexOn cpfHmac:   necessário para query orderByChild nas funções
     // ─────────────────────────────────────────────────────────────
     "motoristas": {
-      ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".read":  "auth !== null && auth.token.admin === true",
+      ".write": "auth !== null && auth.token.admin === true",
       ".indexOn": ["cpfHmac"],
 
       "$id": {
         ".read":  "auth !== null && (auth.token.admin === true || auth.uid === $id)",
-        ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+        ".write": "auth !== null && auth.token.admin === true",
 
         ".validate": "newData.hasChildren(['nome', 'cpfHmac', 'pinHash', 'pinSalt'])",
 
@@ -72,10 +72,11 @@
     },
 
     // ─────────────────────────────────────────────────────────────
-    // /rateLimits — apenas Cloud Functions
+    // /rateLimits — escrito apenas por Cloud Functions; lido pelo admin
+    //   (aba Motoristas mostra bloqueios por tentativas de PIN)
     // ─────────────────────────────────────────────────────────────
     "rateLimits": {
-      ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".read":  "auth !== null && auth.token.admin === true",
       ".write": false
     },
 
@@ -83,7 +84,7 @@
     // /audit — escrito apenas por Cloud Functions; lido apenas por admin
     // ─────────────────────────────────────────────────────────────
     "audit": {
-      ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".read":  "auth !== null && auth.token.admin === true",
       ".write": false,
 
       "$uid": {
@@ -97,91 +98,8 @@
       }
     },
 
-    // ─────────────────────────────────────────────────────────────
-    // /viagens
-    //   • Listagem da coleção: apenas admin
-    //   • Nó individual:  admin  OU  motorista dono
-    // ─────────────────────────────────────────────────────────────
-    "viagens": {
-      ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
-
-      "$viagemId": {
-        ".read": "auth !== null && (auth.token.admin === true || data.child('motoristaId').val() === auth.uid)",
-        ".write": "auth !== null && (auth.token.admin === true || newData.child('motoristaId').val() === auth.uid)",
-
-        ".validate": "newData.hasChildren(['motoristaId', 'status', 'dataInicio'])",
-
-        "motoristaId": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
-        },
-        "status": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
-        },
-        "dataInicio": {
-          ".validate": "newData.isString() && newData.val().length <= 30 || newData.isNumber()"
-        },
-        "dataFim": {
-          ".validate": "newData.isString() && newData.val().length <= 30 || newData.isNumber()"
-        },
-        "rotogramaId": {
-          ".validate": "newData.isString() && newData.val().length <= 128"
-        },
-        "postoOrigemId": {
-          ".validate": "newData.isString() && newData.val().length <= 128"
-        },
-        "postoDestinoId": {
-          ".validate": "newData.isString() && newData.val().length <= 128"
-        },
-        "observacoes": {
-          ".validate": "newData.isString() && newData.val().length <= 1000"
-        },
-        "km": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "createdAt": {
-          ".validate": "newData.isNumber() && newData.val() > 0"
-        },
-        "updatedAt": {
-          ".validate": "newData.isNumber() && newData.val() > 0"
-        },
-        "$outrosCampos": { ".validate": false }
-      }
-    },
-
-    // ─────────────────────────────────────────────────────────────
-    // /posicoes/$id   (id === uid do motorista)
-    // ─────────────────────────────────────────────────────────────
-    "posicoes": {
-      ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
-      ".write": false,
-
-      "$id": {
-        ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
-        ".write": "auth !== null && auth.uid === $id",
-
-        ".validate": "newData.hasChildren(['lat', 'lng', 'ts'])",
-
-        "lat": {
-          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
-        },
-        "lng": {
-          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
-        },
-        "ts": {
-          ".validate": "newData.isNumber() && newData.val() > 0"
-        },
-        "velocidade": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 350"
-        },
-        "precisao": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "viagemId": {
-          ".validate": "newData.isString() && newData.val().length <= 128"
-        },
-        "$outrosCampos": { ".validate": false }
-      }
-    },
+    // /viagens e /posicoes (rastreamento GPS) foram removidos: nenhum código
+    // usa. Sem regra, ficam fechados pelo padrão da raiz.
 
     // ─────────────────────────────────────────────────────────────
     // /rotogramas
@@ -193,7 +111,7 @@
     // ─────────────────────────────────────────────────────────────
     "rotogramas": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')"
+      ".write": "auth !== null && auth.token.admin === true"
     },
 
     // ─────────────────────────────────────────────────────────────
@@ -204,7 +122,7 @@
     // ─────────────────────────────────────────────────────────────
     "postos": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$postoId": {
         ".validate": "newData.hasChildren(['nome'])",
@@ -264,7 +182,7 @@
     // ─────────────────────────────────────────────────────────────
     "notifications": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$notifId": {
         ".validate": "newData.hasChildren(['mensagem', 'ts'])",
@@ -319,7 +237,7 @@
     //   Schema: regiao, posto, localizacao, formaPagamento, descricao, ts
     "informativos": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$infId": {
         ".validate": "newData.hasChildren(['posto', 'ts'])",
@@ -357,7 +275,7 @@
     // ─────────────────────────────────────────────────────────────
     "oficinas": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$ofcId": {
         ".validate": "newData.hasChildren(['tipos', 'cidade', 'uf', 'ts'])",
@@ -395,7 +313,7 @@
     // ─────────────────────────────────────────────────────────────
     "precos": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$postoKey": {
         ".validate": "newData.hasChildren(['nome', 'valor', 'data'])",
@@ -415,7 +333,7 @@
     // ─────────────────────────────────────────────────────────────
     "postosGeo": {
       ".read":  "auth !== null",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$postoKey": {
         ".validate": "newData.hasChildren(['nome', 'data'])",
@@ -435,8 +353,8 @@
     //   • Leitura e escrita: apenas admin (fase de teste)
     // ─────────────────────────────────────────────────────────────
     "simVeiculos": {
-      ".read":  "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".read":  "auth !== null && auth.token.admin === true",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "$placa": {
         ".validate": "newData.hasChildren(['placa', 'tanque', 'media'])",
@@ -497,7 +415,7 @@
     // ─────────────────────────────────────────────────────────────
     "config": {
       ".read":  true,
-      ".write": "auth !== null && (auth.token.admin === true || auth.token.email === 'pedrosgj@gmail.com')",
+      ".write": "auth !== null && auth.token.admin === true",
 
       "appVersion": {
         ".validate": "newData.isNumber() && newData.val() >= 0"
