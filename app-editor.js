@@ -26,7 +26,9 @@ function editRoute(i,copyFrom){
   else if(draft&&draft.index===i){editData=draft.data;document.getElementById('editorTitle').textContent=i>=0?'Editar Rota (rascunho)':'Nova Rota (rascunho)';}
   else if(i>=0){editData=JSON.parse(JSON.stringify(routes[i]));document.getElementById('editorTitle').textContent='Editar Rota';}
   else{editData={id:'',nome:'',estados:'',numero:_edNextNumero(),regiao:'Centro-Oeste',subtitulo:'',linkRota:'',distancia:'',tempo:'',paradas:[{ordem:0,tipo:'origem',nome:'',cidade:'',km:'0',detalhe:''},{ordem:1,tipo:'destino',nome:'',cidade:'',km:''}]};document.getElementById('editorTitle').textContent='Nova Rota';}
-  _edAutoInit();
+  _edAutoInit();_edMoreOpen={};
+  {const ehRasc=editingIndex<0||!!editData.rascunho;const db_=document.getElementById('edDraftBtn'),sb=document.getElementById('edSaveBtn');
+   if(db_)db_.style.display=ehRasc?'':'none';if(sb)sb.textContent=ehRasc?'Publicar rota':'Salvar Rota';}
   if(typeof hideBottomNav==='function')hideBottomNav();
   renderEditor();navPush('screenEditor');
   if(window._draftInterval)clearInterval(window._draftInterval);
@@ -69,10 +71,13 @@ function renderStopEditor(s,si){
   <div class="field-row"><div class="field"><label>Litragem</label><input id="stop_lit_${si}" value="${esc(s.litragem)}" oninput="updateStop(${si},'litragem',this.value)"></div><div class="field"><label>Tipo de pagamento</label><select onchange="updateStop(${si},'cartao',this.value)"><option value="truckpag"${s.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${s.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${s.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(s.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${s.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div></div>
   ${_edLitChips(s.litragem,`_edSetLit(${si},this.dataset.v)`)}
   <div class="field"><label>Link Google Maps</label><input value="${esc(s.link||'')}" oninput="updateStop(${si},'link',this.value)"></div>
+  <details class="ed-more"${_edMoreAberto(s,si)?' open':''} ontoggle="_edMoreOpen[${si}]=this.open"><summary>Mais detalhes <small>nota, marcas, alternativo, razão social</small></summary>
   <div class="field"><label>Nota / Estratégia</label><textarea oninput="updateStop(${si},'nota',this.value)">${esc(s.nota||'')}</textarea></div>
+  <div class="field"><label>Razão social</label><input value="${esc(s.razaoSocial||'')}" oninput="updateStop(${si},'razaoSocial',this.value)" placeholder="Se for diferente do nome do posto"></div>
+  <div class="field"><label>Vantagem</label><input value="${esc(s.vantagem||'')}" oninput="updateStop(${si},'vantagem',this.value)" placeholder="Ex: Diesel mais barato em Sergipe"></div>
   <div class="field"><label>Litragem por marca</label>${mh}<button class="add-marca-btn" onclick="addMarca(${si})">＋ Adicionar marca</button></div>
   <button class="alt-toggle" onclick="toggleAlt(${si})"><span class="red">OU</span> ${hasAlt?'Remover alternativo':'Adicionar alternativo'}</button>
-  ${hasAlt?`<div class="alt-box"><div class="field stop-ac-wrap"><label>Nome</label><input id="alt_nome_${si}" value="${esc(a.nome)}" autocomplete="off" oninput="updateAlt(${si},'nome',this.value);altNameInput(${si},this.value)" onblur="setTimeout(()=>closeAltAC(${si}),200)"><div class="stop-ac-drop" id="alt_ac_${si}"></div></div><div class="field"><label>Cidade</label><input value="${esc(a.cidade)}" oninput="updateAlt(${si},'cidade',this.value)"></div><div class="field-row"><div class="field"><label>Litragem</label><input id="alt_lit_${si}" value="${esc(a.litragem)}" oninput="updateAlt(${si},'litragem',this.value)"></div><div class="field"><label>KM</label><input value="${esc(a.km)}" oninput="updateAlt(${si},'km',this.value)"></div></div>${_edLitChips(a.litragem,`_edSetAltLit(${si},this.dataset.v)`)}<div class="field"><label>Tipo de pagamento</label><select onchange="updateAlt(${si},'cartao',this.value)"><option value="truckpag"${a.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${a.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${a.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(a.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${a.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div><div class="field"><label>Link Maps</label><input value="${esc(a.link||'')}" oninput="updateAlt(${si},'link',this.value)"></div><div class="field"><label>Nota</label><input value="${esc(a.nota||'')}" oninput="updateAlt(${si},'nota',this.value)"></div></div>`:''}</div>`
+  ${hasAlt?`<div class="alt-box"><div class="field stop-ac-wrap"><label>Nome</label><input id="alt_nome_${si}" value="${esc(a.nome)}" autocomplete="off" oninput="updateAlt(${si},'nome',this.value);altNameInput(${si},this.value)" onblur="setTimeout(()=>closeAltAC(${si}),200)"><div class="stop-ac-drop" id="alt_ac_${si}"></div></div><div class="field"><label>Cidade</label><input value="${esc(a.cidade)}" oninput="updateAlt(${si},'cidade',this.value)"></div><div class="field-row"><div class="field"><label>Litragem</label><input id="alt_lit_${si}" value="${esc(a.litragem)}" oninput="updateAlt(${si},'litragem',this.value)"></div><div class="field"><label>KM</label><input value="${esc(a.km)}" oninput="updateAlt(${si},'km',this.value)"></div></div>${_edLitChips(a.litragem,`_edSetAltLit(${si},this.dataset.v)`)}<div class="field"><label>Tipo de pagamento</label><select onchange="updateAlt(${si},'cartao',this.value)"><option value="truckpag"${a.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${a.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${a.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(a.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${a.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div><div class="field"><label>Link Maps</label><input value="${esc(a.link||'')}" oninput="updateAlt(${si},'link',this.value)"></div><div class="field"><label>Nota</label><input value="${esc(a.nota||'')}" oninput="updateAlt(${si},'nota',this.value)"></div></div>`:''}</details></div>`
 }
 
 function getFuelStops(){return editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')}
@@ -179,8 +184,9 @@ function initStopDrag(){
   });
 }
 
-function saveRoute(){
+function saveRoute(asDraft){
   try{captureEditorFields();}catch(e){console.error('[saveRoute] captureEditorFields:',e);}
+  if(asDraft===true){_saveRouteNow(true);return;}
   let avisos=[];
   try{avisos=_edCheckRoute(editData);}catch(e){console.error('[saveRoute] checagem:',e);}
   if(!avisos.length){_saveRouteNow();return;}
@@ -189,7 +195,7 @@ function saveRoute(){
   document.body.appendChild(ov);
 }
 
-function _saveRouteNow(){
+function _saveRouteNow(asDraft){
   try{captureEditorFields();}catch(e){console.error('[saveRoute] captureEditorFields:',e);}
   try{
     editData.subtitulo='Rota '+editData.numero;
@@ -198,6 +204,8 @@ function _saveRouteNow(){
     let ord=1;editData.paradas.forEach(p=>{if(p.tipo!=='origem'&&p.tipo!=='destino')p.ordem=ord++;});
   }catch(e){console.error('[saveRoute] prep:',e);}
   const isNew=editingIndex<0;
+  const wasDraft=!isNew&&!!(routes[editingIndex]&&routes[editingIndex].rascunho);
+  if(asDraft===true)editData.rascunho=true;else delete editData.rascunho;
   let oldRoute=null;
   try{oldRoute=(!isNew&&editingIndex>=0)?JSON.parse(JSON.stringify(routes[editingIndex])):null;}catch(e){console.error('[saveRoute] oldRoute:',e);}
   if(editingIndex>=0)routes[editingIndex]=editData;else routes.push(editData);
@@ -205,7 +213,8 @@ function _saveRouteNow(){
   saveToFirebase();
   try{if(!isNew&&oldRoute)_checkPostoPropagation(oldRoute,editData);}catch(e){console.error('[saveRoute] propagation:',e);}
   try{
-    if(isNew){pushNotification('new',editData.nome,'Nova rota adicionada');}
+    if(asDraft===true){showToast('📝 Rascunho salvo — só admins veem esta rota');}
+    else if(isNew||wasDraft){pushNotification('new',editData.nome,'Nova rota adicionada');}
     else if(oldRoute){
       const diffs=_diffRoute(oldRoute,editData);
       if(diffs.length>0){diffs.forEach(d=>pushNotification(d.type,editData.nome,d.msg));}
@@ -225,6 +234,13 @@ function cancelEdit(){
 
 // ─── Cadastro simplificado: cópia, campos automáticos, litragem em botões, checagem ───
 function copyRoute(i){if(routes[i])editRoute(-1,i)}
+
+// "Mais detalhes" do posto: aberto quando já tem conteúdo ou quando o admin abriu
+let _edMoreOpen={};
+function _edMoreAberto(s,si){
+  if(_edMoreOpen[si]!==undefined)return _edMoreOpen[si];
+  return !!(s.nota||s.razaoSocial||s.vantagem||s.alternativa||(s.marcas&&s.marcas.length));
+}
 
 function _edNextNumero(){
   const ns=routes.map(r=>parseInt(String(r&&r.numero||'').replace(/\D/g,''),10)).filter(n=>n>0);
@@ -335,7 +351,8 @@ function getAllKnownPostos(){
     (rota.paradas||[]).forEach(p=>{
       if(p.tipo==='origem'||p.tipo==='destino')return;
       const k=(p.nome||'').trim()+'|'+(p.cidade||'').trim();
-      if(!map[k]&&p.nome)map[k]={nome:p.nome,cidade:p.cidade||'',cartao:p.cartao||'truckpag',link:p.link||''};
+      if(!map[k]&&p.nome)map[k]={nome:p.nome,cidade:p.cidade||'',cartao:p.cartao||'truckpag',link:p.link||'',razaoSocial:p.razaoSocial||''};
+      else if(map[k]&&!map[k].razaoSocial&&p.razaoSocial)map[k].razaoSocial=p.razaoSocial;
     });
   });
   Object.values(typeof postosAvulsos!=='undefined'?postosAvulsos:{}).forEach(p=>{
@@ -371,6 +388,7 @@ function selectPostoSuggestion(si,idx){
   fs[si].cidade=posto.cidade;
   fs[si].cartao=posto.cartao;
   fs[si].link=posto.link||'';
+  if(posto.razaoSocial&&!fs[si].razaoSocial)fs[si].razaoSocial=posto.razaoSocial;
   renderEditor();
   setTimeout(()=>{
     const inp=document.getElementById('stop_nome_'+si);

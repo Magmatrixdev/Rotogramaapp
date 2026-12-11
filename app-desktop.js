@@ -126,7 +126,7 @@ function dUpdateTopbar(){
 function dUpdateSidebar(){
   if(!IS_DESKTOP())return;
   const counts={all:0};
-  routes.forEach(r=>{const reg=r.regiao||'Outras';counts.all++;counts[reg]=(counts[reg]||0)+1;});
+  routes.filter(rotaVisivel).forEach(r=>{const reg=r.regiao||'Outras';counts.all++;counts[reg]=(counts[reg]||0)+1;});
   const map={'all':'All','Centro-Oeste':'CO','Nordeste':'NE','Sudeste':'SE','Sul':'SU','Norte':'NO','Centro-Norte':'CN'};
   Object.entries(map).forEach(([reg,sfx])=>{const el=document.getElementById('dsbCount'+sfx);if(!el)return;const n=counts[reg]??0;el.textContent=n;const it=el.closest('.dsb-item');if(it)it.classList.toggle('zero',reg!=='all'&&n===0);});
 }
