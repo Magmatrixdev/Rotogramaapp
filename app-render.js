@@ -124,10 +124,10 @@ const _HM_SVG={
   mega:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   chat:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l1.9-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>'
 };
-const _HM_BADGE={truckpag:['hm-b-truck','TruckPag'],shell:['hm-b-shell','Shell'],shell_expers:['hm-b-shell','Shell Expers'],redefrota:['hm-b-frota','Rede Frota'],compra_antecipada:['hm-b-ant','Antecipada']};
+const _HM_BADGE={truckpag:['hm-b-truck','TruckPag'],shell:['hm-b-shell','Shell'],shell_expers:['hm-b-shell','Shell Expers'],redefrota:['hm-b-frota','Rede Frota'],rede_frota:['hm-b-frota','Rede Frota'],compra_antecipada:['hm-b-ant','Antecipada']};
 function _homeRegionNow(){return IS_DESKTOP()?(typeof _dActiveRegion!=='undefined'?_dActiveRegion:'all'):_homeRegion;}
 function _regIdx(g){const i=REGION_ORDER.indexOf(g);return i<0?99:i;}
-function _routeCards(r){const s=[];const add=c=>{if(c&&_HM_BADGE[c]&&s.indexOf(c)<0)s.push(c)};(r.paradas||[]).forEach(p=>{if(p.tipo==='origem'||p.tipo==='destino')return;add(p.cartao);if(p.alternativa)add(p.alternativa.cartao)});return s;}
+function _routeCards(r){const s=[];const add=c=>{if(c==='rede_frota')c='redefrota';if(c&&_HM_BADGE[c]&&s.indexOf(c)<0)s.push(c)};(r.paradas||[]).forEach(p=>{if(p.tipo==='origem'||p.tipo==='destino')return;add(p.cartao);if(p.alternativa)add(p.alternativa.cartao)});return s;}
 
 function filterRoutes(q){
   if(q==null){const i=document.getElementById('searchInput');q=i?i.value:'';}
