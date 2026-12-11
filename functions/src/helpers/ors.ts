@@ -11,17 +11,47 @@ function okCoord(lat: unknown, lng: unknown): boolean {
 }
 export { okCoord };
 
-// "Goiânia — GO" → ponto no centro da cidade (só Brasil)
-export async function geocodificar(texto: string, key: string): Promise<Ponto | null> {
-  const q = texto.replace(/\s*[—–]\s*/g, ', ').trim();
-  const url = `${ORS}/geocode/search?api_key=${encodeURIComponent(key)}&text=${encodeURIComponent(q)}`
-    + '&boundary.country=BR&layers=locality,localadmin,county&size=1';
+// "Goiânia — GO" → ponto no centro da cidade (só Brasil).
+// Tenta, nesta ordem: busca estruturada (cidade + UF), texto completo e só o nome da cidade.
+const UFS: Record<string, string> = {
+  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal',
+  ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais',
+  PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte',
+  RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
+};
+export function separarCidadeUf(texto: string): { cidade: string; uf: string } {
+  const s = texto.trim();
+  const m = s.match(/^(.*?)\s*(?:[—–\-\/,]\s*)?\b([A-Z]{2})\s*$/);
+  if (m && m[1] && UFS[m[2]]) return { cidade: m[1].replace(/\s*[—–\-\/,]\s*$/, '').trim(), uf: m[2] };
+  return { cidade: s.split(/\s+[—–-]\s+/)[0].trim(), uf: '' };
+}
+async function pelias(url: string): Promise<Ponto | null> {
   const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.warn('geocodificar: ORS respondeu', res.status, (await res.text().catch(() => '')).slice(0, 200));
+    return null;
+  }
   const j = await res.json() as { features?: { geometry?: { coordinates?: number[] } }[] };
   const c = j.features?.[0]?.geometry?.coordinates;
-  if (!c || !okCoord(c[1], c[0])) return null;
-  return { lat: c[1], lng: c[0] };
+  return c && okCoord(c[1], c[0]) ? { lat: c[1], lng: c[0] } : null;
+}
+export async function geocodificar(texto: string, key: string): Promise<Ponto | null> {
+  const { cidade, uf } = separarCidadeUf(texto);
+  const k = `api_key=${encodeURIComponent(key)}`;
+  const tentativas: string[] = [];
+  if (cidade && uf) {
+    tentativas.push(`${ORS}/geocode/search/structured?${k}&locality=${encodeURIComponent(cidade)}`
+      + `&region=${encodeURIComponent(UFS[uf])}&country=BRA&size=1`);
+  }
+  const txt = [cidade, uf ? UFS[uf] : '', 'Brasil'].filter(Boolean).join(', ');
+  tentativas.push(`${ORS}/geocode/search?${k}&text=${encodeURIComponent(txt)}&boundary.country=BRA&size=1`);
+  if (cidade) tentativas.push(`${ORS}/geocode/search?${k}&text=${encodeURIComponent(cidade)}&boundary.country=BRA&size=1`);
+  for (const url of tentativas) {
+    const p = await pelias(url);
+    if (p) return p;
+  }
+  console.warn('geocodificar: nada encontrado para', JSON.stringify(texto));
+  return null;
 }
 
 export interface Trajeto {
