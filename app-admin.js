@@ -70,7 +70,7 @@ function renderAdminRoutes(){
       +`<span class="ar-col-reg"><span class="ar-badge ar-reg-${regCls}">${esc(r.regiao||'—')}</span></span>`
       +`<span class="ar-col-postos">${stops===0?'<span class="ar-warn">Sem posto</span>':stops+(stops===1?' posto':' postos')}</span>`
       +`<div class="ar-col-km"><span>${_arKmLabel(r)}</span><div class="ar-bar"><div style="width:${km?Math.round(km/maxKm*100):0}%"></div></div></div>`
-      +`<div class="ar-actions"><button class="ar-icon" title="Editar" aria-label="Editar rota ${num}" onclick="editRoute(${i})"><i class="ti ti-edit" aria-hidden="true"></i></button><button class="ar-icon ar-icon-del" title="Excluir" aria-label="Excluir rota ${num}" onclick="deleteRoute(${i})"><i class="ti ti-trash" aria-hidden="true"></i></button></div></div>`;
+      +`<div class="ar-actions"><button class="ar-icon" title="Copiar para nova rota" aria-label="Copiar rota ${num}" onclick="copyRoute(${i})"><i class="ti ti-copy" aria-hidden="true"></i></button><button class="ar-icon" title="Editar" aria-label="Editar rota ${num}" onclick="editRoute(${i})"><i class="ti ti-edit" aria-hidden="true"></i></button><button class="ar-icon ar-icon-del" title="Excluir" aria-label="Excluir rota ${num}" onclick="deleteRoute(${i})"><i class="ti ti-trash" aria-hidden="true"></i></button></div></div>`;
   });
   if(count===0)h=`<div class="admin-no-results"><i class="ti ti-search" aria-hidden="true"></i>${routes.length?'Nenhuma rota encontrada para esse filtro.':'Nenhuma rota cadastrada ainda.'}</div>`;
   container.innerHTML=h;

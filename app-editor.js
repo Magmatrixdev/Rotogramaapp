@@ -19,12 +19,14 @@ function captureEditorFields(){
   }
 }
 
-function editRoute(i){
+function editRoute(i,copyFrom){
   isEditing=true;editingIndex=i;
-  const draft=loadDraft();
-  if(draft&&draft.index===i){editData=draft.data;document.getElementById('editorTitle').textContent=i>=0?'Editar Rota (rascunho)':'Nova Rota (rascunho)';}
+  const draft=(copyFrom>=0)?null:loadDraft();
+  if(copyFrom>=0&&routes[copyFrom]){editData=JSON.parse(JSON.stringify(routes[copyFrom]));editData.id='';editData.numero=_edNextNumero();document.getElementById('editorTitle').textContent='Nova Rota (cópia)';}
+  else if(draft&&draft.index===i){editData=draft.data;document.getElementById('editorTitle').textContent=i>=0?'Editar Rota (rascunho)':'Nova Rota (rascunho)';}
   else if(i>=0){editData=JSON.parse(JSON.stringify(routes[i]));document.getElementById('editorTitle').textContent='Editar Rota';}
-  else{editData={id:'',nome:'',estados:'',numero:String(routes.length+1).padStart(2,'0'),regiao:'Centro-Oeste',subtitulo:'',linkRota:'',distancia:'',tempo:'',paradas:[{ordem:0,tipo:'origem',nome:'',cidade:'',km:'0',detalhe:''},{ordem:1,tipo:'destino',nome:'',cidade:'',km:''}]};document.getElementById('editorTitle').textContent='Nova Rota';}
+  else{editData={id:'',nome:'',estados:'',numero:_edNextNumero(),regiao:'Centro-Oeste',subtitulo:'',linkRota:'',distancia:'',tempo:'',paradas:[{ordem:0,tipo:'origem',nome:'',cidade:'',km:'0',detalhe:''},{ordem:1,tipo:'destino',nome:'',cidade:'',km:''}]};document.getElementById('editorTitle').textContent='Nova Rota';}
+  _edAutoInit();
   if(typeof hideBottomNav==='function')hideBottomNav();
   renderEditor();navPush('screenEditor');
   if(window._draftInterval)clearInterval(window._draftInterval);
@@ -34,41 +36,43 @@ function editRoute(i){
 function renderEditor(){
   const d=editData;const fs=d.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino');const orig=d.paradas.find(p=>p.tipo==='origem')||{};const dest=d.paradas.find(p=>p.tipo==='destino')||{};
   let h=`<div class="editor-section"><div class="editor-section-title"><span class="bar"></span>Dados da Rota</div>
-  <div class="field"><label>Nome da rota</label><input id="ed_nome" value="${esc(d.nome)}" placeholder="Ex: Goiânia → Cabedelo"></div>
-  <div class="field-row"><div class="field"><label>Número</label><input id="ed_numero" value="${esc(d.numero)}" placeholder="01"></div><div class="field"><label>Região</label><select id="ed_regiao">${REGION_ORDER.map(r=>`<option${d.regiao===r?' selected':''}>${r}</option>`).join('')}</select></div></div>
-  <div class="field"><label>Estados</label><input id="ed_estados" value="${esc(d.estados)}" placeholder="GO → BA → SE"></div>
+  <div class="field"><label>Nome da rota</label><input id="ed_nome" value="${esc(d.nome)}" placeholder="Preenchido pela origem e destino"></div>
+  <div class="field-row"><div class="field"><label>Número</label><input id="ed_numero" value="${esc(d.numero)}" placeholder="01"></div><div class="field"><label>Região</label><select id="ed_regiao" onchange="_edAuto.regManual=true">${REGION_ORDER.map(r=>`<option${d.regiao===r?' selected':''}>${r}</option>`).join('')}</select></div></div>
+  <div class="field"><label>Estados</label><input id="ed_estados" value="${esc(d.estados)}" placeholder="Preenchido pelas cidades (GO → BA → SE)"></div>
   <div class="field-row"><div class="field"><label>Distância</label><input id="ed_distancia" value="${esc(d.distancia)}" placeholder="~900 km"></div><div class="field"><label>Tempo</label><input id="ed_tempo" value="${esc(d.tempo)}" placeholder="~12h"></div></div>
   <div class="field"><label>Link rota Google Maps</label><input id="ed_linkRota" value="${esc(d.linkRota)}" placeholder="https://maps.app.goo.gl/..."></div>
   <div class="field"><label>⚠️ Observação / Alerta</label><textarea id="ed_observacao" placeholder="Ex: BR-242 com obra no km 380">${esc(d.observacao||'')}</textarea></div>
   <div class="field"><label>🔄 Informações da volta</label><input id="ed_retorno" value="${esc(d.retorno||'')}" placeholder="Ex: Na volta, abastecer no Posto XYZ"></div></div>`;
   h+=`<div class="editor-section"><div class="editor-section-title"><span class="bar"></span>Origem</div>
-  <div class="field"><label>Local</label><input id="ed_orig_nome" value="${esc(orig.nome)}" placeholder="Goiânia — GO"></div>
+  <div class="field"><label>Local</label><input id="ed_orig_nome" value="${esc(orig.nome)}" placeholder="Goiânia — GO" oninput="_edAutoApply()"></div>
   <div class="field"><label>Descrição</label><input id="ed_orig_cidade" value="${esc(orig.cidade)}" placeholder="Saída da garagem"></div>
   <div class="field"><label>BRs / Rodovias</label><input id="ed_orig_detalhe" value="${esc(orig.detalhe||'')}" placeholder="BR-153 → BR-020"></div></div>`;
   h+=`<div class="editor-section"><div class="editor-section-title"><span class="bar"></span>Postos de Abastecimento</div>`;
   fs.forEach((s,si)=>{h+=renderStopEditor(s,si)});
   h+=`<button class="add-stop-btn" onclick="addStop()">＋ Adicionar Posto</button></div>`;
   h+=`<div class="editor-section"><div class="editor-section-title"><span class="bar"></span>Destino</div>
-  <div class="field"><label>Local</label><input id="ed_dest_nome" value="${esc(dest.nome)}" placeholder="Cabedelo — PB"></div>
+  <div class="field"><label>Local</label><input id="ed_dest_nome" value="${esc(dest.nome)}" placeholder="Cabedelo — PB" oninput="_edAutoApply()"></div>
   <div class="field"><label>Descrição</label><input id="ed_dest_cidade" value="${esc(dest.cidade)}" placeholder="Chegada ao destino"></div>
   <div class="field"><label>KM total</label><input id="ed_dest_km" value="${esc(dest.km)}" placeholder="2.450"></div></div>`;
+  h+=`<datalist id="edMarcasList">${_edMarcasConhecidas().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`;
   document.getElementById('editorContent').innerHTML=h;
   initStopDrag();
 }
 
 function renderStopEditor(s,si){
   const hasAlt=!!s.alternativa;const a=s.alternativa||{};let mh='';
-  if(s.marcas&&s.marcas.length){s.marcas.forEach((m,mi)=>{mh+=`<div class="marca-row"><div class="field" style="margin:0"><input value="${esc(m.marca)}" oninput="editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')[${si}].marcas[${mi}].marca=this.value" placeholder="Marca"></div><div class="field" style="margin:0;display:flex;gap:4px"><input value="${esc(m.litros)}" oninput="editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')[${si}].marcas[${mi}].litros=this.value" placeholder="Litros"><button style="background:#fe2627;color:#fff;border:none;border-radius:6px;width:32px;cursor:pointer;font-size:16px" onclick="removeMarca(${si},${mi})">✕</button></div></div>`})}
+  if(s.marcas&&s.marcas.length){s.marcas.forEach((m,mi)=>{mh+=`<div class="marca-row"><div class="field" style="margin:0"><input value="${esc(m.marca)}" list="edMarcasList" oninput="editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')[${si}].marcas[${mi}].marca=this.value" placeholder="Marca"></div><div class="field" style="margin:0;display:flex;gap:4px"><input value="${esc(m.litros)}" oninput="editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')[${si}].marcas[${mi}].litros=this.value" placeholder="Litros"><button style="background:#fe2627;color:#fff;border:none;border-radius:6px;width:32px;cursor:pointer;font-size:16px" onclick="removeMarca(${si},${mi})">✕</button></div></div>`})}
   return `<div class="stop-editor" data-si="${si}"><div class="stop-editor-head"><span class="stop-drag-handle" title="Reordenar">⠿</span><span class="stop-editor-num">${si+1}º Posto</span><button class="stop-editor-del" onclick="removeStop(${si})">✕</button></div>
   <div class="field stop-ac-wrap"><label>Nome do posto</label><input id="stop_nome_${si}" value="${esc(s.nome)}" autocomplete="off" oninput="updateStop(${si},'nome',this.value);stopNameInput(${si},this.value)" onblur="setTimeout(()=>closeStopAC(${si}),200)"><div class="stop-ac-drop" id="stop_ac_${si}"></div></div>
-  <div class="field"><label>Cidade — UF</label><input value="${esc(s.cidade)}" oninput="updateStop(${si},'cidade',this.value)"></div>
+  <div class="field"><label>Cidade — UF</label><input value="${esc(s.cidade)}" oninput="updateStop(${si},'cidade',this.value);_edAutoApply()"></div>
   <div class="field-row"><div class="field"><label>Tipo</label><select onchange="updateStop(${si},'tipo',this.value)"><option value="completa"${s.tipo==='completa'?' selected':''}>Completa</option><option value="parcial"${s.tipo==='parcial'?' selected':''}>Parcial</option></select></div><div class="field"><label>KM</label><input value="${esc(s.km)}" oninput="updateStop(${si},'km',this.value)"></div></div>
-  <div class="field-row"><div class="field"><label>Litragem</label><input value="${esc(s.litragem)}" oninput="updateStop(${si},'litragem',this.value)"></div><div class="field"><label>Tipo de pagamento</label><select onchange="updateStop(${si},'cartao',this.value)"><option value="truckpag"${s.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${s.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${s.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="rede_frota"${s.cartao==='rede_frota'?' selected':''}>Rede Frota</option><option value="compra_antecipada"${s.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div></div>
+  <div class="field-row"><div class="field"><label>Litragem</label><input id="stop_lit_${si}" value="${esc(s.litragem)}" oninput="updateStop(${si},'litragem',this.value)"></div><div class="field"><label>Tipo de pagamento</label><select onchange="updateStop(${si},'cartao',this.value)"><option value="truckpag"${s.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${s.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${s.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(s.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${s.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div></div>
+  ${_edLitChips(s.litragem,`_edSetLit(${si},this.dataset.v)`)}
   <div class="field"><label>Link Google Maps</label><input value="${esc(s.link||'')}" oninput="updateStop(${si},'link',this.value)"></div>
   <div class="field"><label>Nota / Estratégia</label><textarea oninput="updateStop(${si},'nota',this.value)">${esc(s.nota||'')}</textarea></div>
   <div class="field"><label>Litragem por marca</label>${mh}<button class="add-marca-btn" onclick="addMarca(${si})">＋ Adicionar marca</button></div>
   <button class="alt-toggle" onclick="toggleAlt(${si})"><span class="red">OU</span> ${hasAlt?'Remover alternativo':'Adicionar alternativo'}</button>
-  ${hasAlt?`<div class="alt-box"><div class="field stop-ac-wrap"><label>Nome</label><input id="alt_nome_${si}" value="${esc(a.nome)}" autocomplete="off" oninput="updateAlt(${si},'nome',this.value);altNameInput(${si},this.value)" onblur="setTimeout(()=>closeAltAC(${si}),200)"><div class="stop-ac-drop" id="alt_ac_${si}"></div></div><div class="field"><label>Cidade</label><input value="${esc(a.cidade)}" oninput="updateAlt(${si},'cidade',this.value)"></div><div class="field-row"><div class="field"><label>Litragem</label><input value="${esc(a.litragem)}" oninput="updateAlt(${si},'litragem',this.value)"></div><div class="field"><label>KM</label><input value="${esc(a.km)}" oninput="updateAlt(${si},'km',this.value)"></div></div><div class="field"><label>Tipo de pagamento</label><select onchange="updateAlt(${si},'cartao',this.value)"><option value="truckpag"${a.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${a.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${a.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="rede_frota"${a.cartao==='rede_frota'?' selected':''}>Rede Frota</option><option value="compra_antecipada"${a.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div><div class="field"><label>Link Maps</label><input value="${esc(a.link||'')}" oninput="updateAlt(${si},'link',this.value)"></div><div class="field"><label>Nota</label><input value="${esc(a.nota||'')}" oninput="updateAlt(${si},'nota',this.value)"></div></div>`:''}</div>`
+  ${hasAlt?`<div class="alt-box"><div class="field stop-ac-wrap"><label>Nome</label><input id="alt_nome_${si}" value="${esc(a.nome)}" autocomplete="off" oninput="updateAlt(${si},'nome',this.value);altNameInput(${si},this.value)" onblur="setTimeout(()=>closeAltAC(${si}),200)"><div class="stop-ac-drop" id="alt_ac_${si}"></div></div><div class="field"><label>Cidade</label><input value="${esc(a.cidade)}" oninput="updateAlt(${si},'cidade',this.value)"></div><div class="field-row"><div class="field"><label>Litragem</label><input id="alt_lit_${si}" value="${esc(a.litragem)}" oninput="updateAlt(${si},'litragem',this.value)"></div><div class="field"><label>KM</label><input value="${esc(a.km)}" oninput="updateAlt(${si},'km',this.value)"></div></div>${_edLitChips(a.litragem,`_edSetAltLit(${si},this.dataset.v)`)}<div class="field"><label>Tipo de pagamento</label><select onchange="updateAlt(${si},'cartao',this.value)"><option value="truckpag"${a.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${a.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${a.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(a.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${a.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div><div class="field"><label>Link Maps</label><input value="${esc(a.link||'')}" oninput="updateAlt(${si},'link',this.value)"></div><div class="field"><label>Nota</label><input value="${esc(a.nota||'')}" oninput="updateAlt(${si},'nota',this.value)"></div></div>`:''}</div>`
 }
 
 function getFuelStops(){return editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')}
@@ -177,9 +181,20 @@ function initStopDrag(){
 
 function saveRoute(){
   try{captureEditorFields();}catch(e){console.error('[saveRoute] captureEditorFields:',e);}
+  let avisos=[];
+  try{avisos=_edCheckRoute(editData);}catch(e){console.error('[saveRoute] checagem:',e);}
+  if(!avisos.length){_saveRouteNow();return;}
+  const ov=document.createElement('div');ov.className='confirm-overlay';
+  ov.innerHTML=`<div class="confirm-box ed-check-box"><h3>Confira antes de salvar</h3><ul class="ed-check-list">${avisos.slice(0,8).map(a=>`<li>${esc(a)}</li>`).join('')}${avisos.length>8?`<li>e mais ${avisos.length-8} aviso(s)</li>`:''}</ul><div class="btns"><button style="background:#eae8e3;color:#1c1c1c" onclick="this.closest('.confirm-overlay').remove()">Corrigir</button><button style="background:#fe2627;color:#fff" onclick="this.closest('.confirm-overlay').remove();_saveRouteNow()">Salvar assim</button></div></div>`;
+  document.body.appendChild(ov);
+}
+
+function _saveRouteNow(){
+  try{captureEditorFields();}catch(e){console.error('[saveRoute] captureEditorFields:',e);}
   try{
     editData.subtitulo='Rota '+editData.numero;
     editData.id=(editData.nome||'rota').toLowerCase().replace(/[^a-z0-9]/g,'-').replace(/-+/g,'-')||('rota-'+Date.now());
+    {const base=editData.id;let n=2;while(routes.some((r,ri)=>ri!==editingIndex&&r&&r.id===editData.id))editData.id=base+'-'+(n++);}
     let ord=1;editData.paradas.forEach(p=>{if(p.tipo!=='origem'&&p.tipo!=='destino')p.ordem=ord++;});
   }catch(e){console.error('[saveRoute] prep:',e);}
   const isNew=editingIndex<0;
@@ -207,6 +222,109 @@ function cancelEdit(){
   document.body.appendChild(ov);
 }
 
+
+// ─── Cadastro simplificado: cópia, campos automáticos, litragem em botões, checagem ───
+function copyRoute(i){if(routes[i])editRoute(-1,i)}
+
+function _edNextNumero(){
+  const ns=routes.map(r=>parseInt(String(r&&r.numero||'').replace(/\D/g,''),10)).filter(n=>n>0);
+  return String((ns.length?Math.max(...ns):0)+1).padStart(2,'0');
+}
+function _edIsFrota(c){return c==='redefrota'||c==='rede_frota'}
+
+// "Goiânia — GO" → {c:'Goiânia',uf:'GO'}
+function _edCityUf(t){
+  const s=String(t||'').trim();if(!s)return{c:'',uf:''};
+  const m=s.match(/^(.*?)\s*(?:[—–\-\/,]\s*)?\b([A-Z]{2})\s*$/);
+  if(m&&m[2] in _ED_UF_REG&&m[1])return{c:m[1].replace(/\s*[—–\-\/,]\s*$/,'').trim(),uf:m[2]};
+  return{c:s.split(/\s+[—–-]\s+/)[0].trim(),uf:''};
+}
+const _ED_UF_REG={GO:'Centro-Oeste',MT:'Centro-Oeste',MS:'Centro-Oeste',DF:'Centro-Oeste',
+  BA:'Nordeste',SE:'Nordeste',AL:'Nordeste',PE:'Nordeste',PB:'Nordeste',RN:'Nordeste',CE:'Nordeste',PI:'Nordeste',MA:'Nordeste',
+  SP:'Sudeste',RJ:'Sudeste',MG:'Sudeste',ES:'Sudeste',PR:'Sul',SC:'Sul',RS:'Sul',
+  AC:'',AM:'',AP:'',PA:'',RO:'',RR:'',TO:''};
+
+function _edAutoValues(soDados){
+  const v=id=>{if(soDados)return null;const el=document.getElementById(id);return el?el.value:null};
+  const orig=editData.paradas.find(p=>p.tipo==='origem')||{},dest=editData.paradas.find(p=>p.tipo==='destino')||{};
+  const on=v('ed_orig_nome')??orig.nome,dn=v('ed_dest_nome')??dest.nome;
+  const o=_edCityUf(on),d=_edCityUf(dn);
+  const nome=(o.c&&d.c)?o.c+' → '+d.c:'';
+  const ufs=[];const add=u=>{if(u&&ufs[ufs.length-1]!==u)ufs.push(u)};
+  add(o.uf);getFuelStops().forEach(s=>add(_edCityUf(s.cidade).uf));add(d.uf);
+  return{nome,estados:ufs.length>1?ufs.join(' → '):'',regiao:_ED_UF_REG[o.uf]||''};
+}
+// Guarda o último valor automático: o campo só é atualizado enquanto o admin não digitou outro valor nele
+let _edAuto={nome:'',estados:'',regManual:false};
+function _edAutoInit(){
+  const a=_edAutoValues(true);
+  _edAuto={nome:a.nome,estados:a.estados,regManual:editingIndex>=0};
+  if(!editData.nome&&a.nome)editData.nome=a.nome;
+  if(!editData.estados&&a.estados)editData.estados=a.estados;
+}
+function _edAutoApply(){
+  const a=_edAutoValues();
+  [['ed_nome','nome'],['ed_estados','estados']].forEach(([id,k])=>{
+    const el=document.getElementById(id);if(!el)return;
+    if((!el.value||el.value===_edAuto[k])&&a[k]){el.value=a[k];editData[k]=a[k];}
+    _edAuto[k]=a[k];
+  });
+  const reg=document.getElementById('ed_regiao');
+  if(reg&&!_edAuto.regManual&&a.regiao&&REGION_ORDER.includes(a.regiao)){reg.value=a.regiao;editData.regiao=a.regiao;}
+}
+
+// Litragem em botões: "Completa o tanque" + as litragens mais usadas nas rotas
+function _edLitOpcoes(){
+  const ct={};
+  routes.forEach(r=>(r&&r.paradas||[]).forEach(p=>{[p,p.alternativa].forEach(o=>{const l=String(o&&o.litragem||'').trim();if(l)ct[l]=(ct[l]||0)+1;});}));
+  const top=Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(l=>l.length<=30);
+  return['Completa o tanque',...top.filter(l=>l!=='Completa o tanque')].slice(0,6);
+}
+function _edLitChips(atual,onclk){
+  return `<div class="ed-lit-chips">${_edLitOpcoes().map(l=>`<button type="button" class="ed-lit-chip${String(atual||'').trim()===l?' on':''}" data-v="${esc(l)}" onclick="${onclk}">${esc(l)}</button>`).join('')}</div>`;
+}
+function _edSetLit(si,v){updateStop(si,'litragem',v);const el=document.getElementById('stop_lit_'+si);if(el){el.value=v;_edMarkChips(el,v);}}
+function _edSetAltLit(si,v){updateAlt(si,'litragem',v);const el=document.getElementById('alt_lit_'+si);if(el){el.value=v;_edMarkChips(el,v);}}
+function _edMarkChips(inp,v){
+  const box=inp.closest('.stop-editor,.alt-box');if(!box)return;
+  const own=inp.closest('.alt-box')?box.querySelectorAll('.ed-lit-chip'):[...box.querySelectorAll('.ed-lit-chip')].filter(b=>!b.closest('.alt-box'));
+  own.forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+}
+function _edMarcasConhecidas(){
+  const set=new Set();
+  routes.forEach(r=>(r&&r.paradas||[]).forEach(p=>(p.marcas||[]).forEach(m=>{const t=String(m&&m.marca||'').trim();if(t)set.add(t);})));
+  return[...set].sort((a,b)=>a.localeCompare(b,'pt'));
+}
+
+// Checagem antes de salvar: devolve a lista de avisos (vazia = tudo certo)
+function _edCheckRoute(d){
+  const av=[];
+  const orig=d.paradas.find(p=>p.tipo==='origem')||{},dest=d.paradas.find(p=>p.tipo==='destino')||{};
+  if(!String(d.nome||'').trim())av.push('A rota está sem nome.');
+  if(!String(orig.nome||'').trim())av.push('Origem sem local.');
+  if(!String(dest.nome||'').trim())av.push('Destino sem local.');
+  const fs=d.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino');
+  if(!fs.length)av.push('Nenhum posto de abastecimento.');
+  const km=x=>{const n=parseFloat(String(x||'').replace(/\./g,'').replace(',','.').replace(/[^\d.]/g,''));return isFinite(n)?n:null};
+  let ult=null;
+  fs.forEach((s,i)=>{
+    const n=(i+1)+'º posto'+(s.nome?' ('+s.nome+')':'');
+    if(!String(s.nome||'').trim())av.push((i+1)+'º posto sem nome.');
+    if(!String(s.link||'').trim())av.push(n+': sem link do Google Maps.');
+    if(!String(s.litragem||'').trim())av.push(n+': sem litragem.');
+    if(!String(s.km||'').trim())av.push(n+': sem KM.');
+    const k=km(s.km);
+    if(k!==null&&ult!==null&&k<ult)av.push(n+': KM '+s.km+' menor que o do posto anterior.');
+    if(k!==null)ult=k;
+    if(s.alternativa){
+      if(!String(s.alternativa.nome||'').trim())av.push(n+': alternativo sem nome.');
+      else if(!String(s.alternativa.link||'').trim())av.push(n+': alternativo sem link do Google Maps.');
+    }
+  });
+  const kd=km(dest.km);
+  if(kd!==null&&ult!==null&&kd<ult)av.push('KM total do destino menor que o KM do último posto.');
+  return av;
+}
 
 // ─── Autocomplete de postos ───
 let _currentACSuggestions={};

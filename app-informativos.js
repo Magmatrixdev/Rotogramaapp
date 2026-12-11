@@ -333,7 +333,7 @@ function showAddInformativoForm(editId){
 
 // ─── auto-completar do posto (mesma base do editor: postos das rotas + avulsos) ───
 let _infACList=[];
-const _INF_CARD2PAY={truckpag:'Truckpag',shell_expers:'Shell Experts',rede_frota:'Cartão Rede Frota'};
+const _INF_CARD2PAY={truckpag:'Truckpag',shell_expers:'Shell Experts',rede_frota:'Cartão Rede Frota',redefrota:'Cartão Rede Frota'};
 function _infPostoInput(val){
   const drop=document.getElementById('ifPostoAC');if(!drop)return;
   const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
