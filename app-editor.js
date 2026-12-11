@@ -26,7 +26,9 @@ function editRoute(i,copyFrom){
   else if(draft&&draft.index===i){editData=draft.data;document.getElementById('editorTitle').textContent=i>=0?'Editar Rota (rascunho)':'Nova Rota (rascunho)';}
   else if(i>=0){editData=JSON.parse(JSON.stringify(routes[i]));document.getElementById('editorTitle').textContent='Editar Rota';}
   else{editData={id:'',nome:'',estados:'',numero:_edNextNumero(),regiao:'Centro-Oeste',subtitulo:'',linkRota:'',distancia:'',tempo:'',paradas:[{ordem:0,tipo:'origem',nome:'',cidade:'',km:'0',detalhe:''},{ordem:1,tipo:'destino',nome:'',cidade:'',km:''}]};document.getElementById('editorTitle').textContent='Nova Rota';}
-  _edAutoInit();
+  _edAutoInit();_edMoreOpen={};_edTraj=null;
+  {const ehRasc=editingIndex<0||!!editData.rascunho;const db_=document.getElementById('edDraftBtn'),sb=document.getElementById('edSaveBtn');
+   if(db_)db_.style.display=ehRasc?'':'none';if(sb)sb.textContent=ehRasc?'Publicar rota':'Salvar Rota';}
   if(typeof hideBottomNav==='function')hideBottomNav();
   renderEditor();navPush('screenEditor');
   if(window._draftInterval)clearInterval(window._draftInterval);
@@ -49,7 +51,8 @@ function renderEditor(){
   <div class="field"><label>BRs / Rodovias</label><input id="ed_orig_detalhe" value="${esc(orig.detalhe||'')}" placeholder="BR-153 → BR-020"></div></div>`;
   h+=`<div class="editor-section"><div class="editor-section-title"><span class="bar"></span>Postos de Abastecimento</div>`;
   fs.forEach((s,si)=>{h+=renderStopEditor(s,si)});
-  h+=`<button class="add-stop-btn" onclick="addStop()">＋ Adicionar Posto</button></div>`;
+  h+=`<button class="add-stop-btn" onclick="addStop()">＋ Adicionar Posto</button>`;
+  h+=`<div class="ed-traj"><button type="button" class="ed-traj-btn" id="edTrajBtn" onclick="edCalcularTrajeto()"><i class="ti ti-route" aria-hidden="true"></i> Calcular KM e trajeto (caminhão)</button><div class="ed-traj-st" id="edTrajSt" role="status"></div><div class="ed-traj-map" id="edTrajMapa" hidden></div><div id="edTrajRes"></div></div></div>`;
   h+=`<div class="editor-section"><div class="editor-section-title"><span class="bar"></span>Destino</div>
   <div class="field"><label>Local</label><input id="ed_dest_nome" value="${esc(dest.nome)}" placeholder="Cabedelo — PB" oninput="_edAutoApply()"></div>
   <div class="field"><label>Descrição</label><input id="ed_dest_cidade" value="${esc(dest.cidade)}" placeholder="Chegada ao destino"></div>
@@ -57,6 +60,7 @@ function renderEditor(){
   h+=`<datalist id="edMarcasList">${_edMarcasConhecidas().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`;
   document.getElementById('editorContent').innerHTML=h;
   initStopDrag();
+  _edTrajRestaurar();
 }
 
 function renderStopEditor(s,si){
@@ -69,10 +73,13 @@ function renderStopEditor(s,si){
   <div class="field-row"><div class="field"><label>Litragem</label><input id="stop_lit_${si}" value="${esc(s.litragem)}" oninput="updateStop(${si},'litragem',this.value)"></div><div class="field"><label>Tipo de pagamento</label><select onchange="updateStop(${si},'cartao',this.value)"><option value="truckpag"${s.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${s.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${s.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(s.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${s.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div></div>
   ${_edLitChips(s.litragem,`_edSetLit(${si},this.dataset.v)`)}
   <div class="field"><label>Link Google Maps</label><input value="${esc(s.link||'')}" oninput="updateStop(${si},'link',this.value)"></div>
+  <details class="ed-more"${_edMoreAberto(s,si)?' open':''} ontoggle="_edMoreOpen[${si}]=this.open"><summary>Mais detalhes <small>nota, marcas, alternativo, razão social</small></summary>
   <div class="field"><label>Nota / Estratégia</label><textarea oninput="updateStop(${si},'nota',this.value)">${esc(s.nota||'')}</textarea></div>
+  <div class="field"><label>Razão social</label><input value="${esc(s.razaoSocial||'')}" oninput="updateStop(${si},'razaoSocial',this.value)" placeholder="Se for diferente do nome do posto"></div>
+  <div class="field"><label>Vantagem</label><input value="${esc(s.vantagem||'')}" oninput="updateStop(${si},'vantagem',this.value)" placeholder="Ex: Diesel mais barato em Sergipe"></div>
   <div class="field"><label>Litragem por marca</label>${mh}<button class="add-marca-btn" onclick="addMarca(${si})">＋ Adicionar marca</button></div>
   <button class="alt-toggle" onclick="toggleAlt(${si})"><span class="red">OU</span> ${hasAlt?'Remover alternativo':'Adicionar alternativo'}</button>
-  ${hasAlt?`<div class="alt-box"><div class="field stop-ac-wrap"><label>Nome</label><input id="alt_nome_${si}" value="${esc(a.nome)}" autocomplete="off" oninput="updateAlt(${si},'nome',this.value);altNameInput(${si},this.value)" onblur="setTimeout(()=>closeAltAC(${si}),200)"><div class="stop-ac-drop" id="alt_ac_${si}"></div></div><div class="field"><label>Cidade</label><input value="${esc(a.cidade)}" oninput="updateAlt(${si},'cidade',this.value)"></div><div class="field-row"><div class="field"><label>Litragem</label><input id="alt_lit_${si}" value="${esc(a.litragem)}" oninput="updateAlt(${si},'litragem',this.value)"></div><div class="field"><label>KM</label><input value="${esc(a.km)}" oninput="updateAlt(${si},'km',this.value)"></div></div>${_edLitChips(a.litragem,`_edSetAltLit(${si},this.dataset.v)`)}<div class="field"><label>Tipo de pagamento</label><select onchange="updateAlt(${si},'cartao',this.value)"><option value="truckpag"${a.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${a.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${a.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(a.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${a.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div><div class="field"><label>Link Maps</label><input value="${esc(a.link||'')}" oninput="updateAlt(${si},'link',this.value)"></div><div class="field"><label>Nota</label><input value="${esc(a.nota||'')}" oninput="updateAlt(${si},'nota',this.value)"></div></div>`:''}</div>`
+  ${hasAlt?`<div class="alt-box"><div class="field stop-ac-wrap"><label>Nome</label><input id="alt_nome_${si}" value="${esc(a.nome)}" autocomplete="off" oninput="updateAlt(${si},'nome',this.value);altNameInput(${si},this.value)" onblur="setTimeout(()=>closeAltAC(${si}),200)"><div class="stop-ac-drop" id="alt_ac_${si}"></div></div><div class="field"><label>Cidade</label><input value="${esc(a.cidade)}" oninput="updateAlt(${si},'cidade',this.value)"></div><div class="field-row"><div class="field"><label>Litragem</label><input id="alt_lit_${si}" value="${esc(a.litragem)}" oninput="updateAlt(${si},'litragem',this.value)"></div><div class="field"><label>KM</label><input value="${esc(a.km)}" oninput="updateAlt(${si},'km',this.value)"></div></div>${_edLitChips(a.litragem,`_edSetAltLit(${si},this.dataset.v)`)}<div class="field"><label>Tipo de pagamento</label><select onchange="updateAlt(${si},'cartao',this.value)"><option value="truckpag"${a.cartao==='truckpag'?' selected':''}>TruckPag</option><option value="shell"${a.cartao==='shell'?' selected':''}>Shell</option><option value="shell_expers"${a.cartao==='shell_expers'?' selected':''}>Shell Expers</option><option value="redefrota"${_edIsFrota(a.cartao)?' selected':''}>Rede Frota</option><option value="compra_antecipada"${a.cartao==='compra_antecipada'?' selected':''}>Compra Antecipada</option></select></div><div class="field"><label>Link Maps</label><input value="${esc(a.link||'')}" oninput="updateAlt(${si},'link',this.value)"></div><div class="field"><label>Nota</label><input value="${esc(a.nota||'')}" oninput="updateAlt(${si},'nota',this.value)"></div></div>`:''}</details></div>`
 }
 
 function getFuelStops(){return editData.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino')}
@@ -179,8 +186,9 @@ function initStopDrag(){
   });
 }
 
-function saveRoute(){
+function saveRoute(asDraft){
   try{captureEditorFields();}catch(e){console.error('[saveRoute] captureEditorFields:',e);}
+  if(asDraft===true){_saveRouteNow(true);return;}
   let avisos=[];
   try{avisos=_edCheckRoute(editData);}catch(e){console.error('[saveRoute] checagem:',e);}
   if(!avisos.length){_saveRouteNow();return;}
@@ -189,7 +197,7 @@ function saveRoute(){
   document.body.appendChild(ov);
 }
 
-function _saveRouteNow(){
+function _saveRouteNow(asDraft){
   try{captureEditorFields();}catch(e){console.error('[saveRoute] captureEditorFields:',e);}
   try{
     editData.subtitulo='Rota '+editData.numero;
@@ -198,6 +206,8 @@ function _saveRouteNow(){
     let ord=1;editData.paradas.forEach(p=>{if(p.tipo!=='origem'&&p.tipo!=='destino')p.ordem=ord++;});
   }catch(e){console.error('[saveRoute] prep:',e);}
   const isNew=editingIndex<0;
+  const wasDraft=!isNew&&!!(routes[editingIndex]&&routes[editingIndex].rascunho);
+  if(asDraft===true)editData.rascunho=true;else delete editData.rascunho;
   let oldRoute=null;
   try{oldRoute=(!isNew&&editingIndex>=0)?JSON.parse(JSON.stringify(routes[editingIndex])):null;}catch(e){console.error('[saveRoute] oldRoute:',e);}
   if(editingIndex>=0)routes[editingIndex]=editData;else routes.push(editData);
@@ -205,7 +215,8 @@ function _saveRouteNow(){
   saveToFirebase();
   try{if(!isNew&&oldRoute)_checkPostoPropagation(oldRoute,editData);}catch(e){console.error('[saveRoute] propagation:',e);}
   try{
-    if(isNew){pushNotification('new',editData.nome,'Nova rota adicionada');}
+    if(asDraft===true){showToast('📝 Rascunho salvo — só admins veem esta rota');}
+    else if(isNew||wasDraft){pushNotification('new',editData.nome,'Nova rota adicionada');}
     else if(oldRoute){
       const diffs=_diffRoute(oldRoute,editData);
       if(diffs.length>0){diffs.forEach(d=>pushNotification(d.type,editData.nome,d.msg));}
@@ -225,6 +236,13 @@ function cancelEdit(){
 
 // ─── Cadastro simplificado: cópia, campos automáticos, litragem em botões, checagem ───
 function copyRoute(i){if(routes[i])editRoute(-1,i)}
+
+// "Mais detalhes" do posto: aberto quando já tem conteúdo ou quando o admin abriu
+let _edMoreOpen={};
+function _edMoreAberto(s,si){
+  if(_edMoreOpen[si]!==undefined)return _edMoreOpen[si];
+  return !!(s.nota||s.razaoSocial||s.vantagem||s.alternativa||(s.marcas&&s.marcas.length));
+}
 
 function _edNextNumero(){
   const ns=routes.map(r=>parseInt(String(r&&r.numero||'').replace(/\D/g,''),10)).filter(n=>n>0);
@@ -326,6 +344,103 @@ function _edCheckRoute(d){
   return av;
 }
 
+// ─── KM e trajeto automáticos (Cloud Function calcularTrajeto → OpenRouteService, perfil caminhão) ───
+// O trajeto aparece só aqui no editor (não é salvo na rota). Os KM entram nos campos só quando o admin confirma.
+let _edTraj=null,_edTrajMapaObj=null;
+function _edTrajAssin(){
+  const orig=editData.paradas.find(p=>p.tipo==='origem')||{},dest=editData.paradas.find(p=>p.tipo==='destino')||{};
+  return JSON.stringify([orig.nome,dest.nome,...getFuelStops().map(s=>[s.nome,s.link])]);
+}
+function _edTrajSt(msg,erro){const el=document.getElementById('edTrajSt');if(el){el.textContent=msg||'';el.classList.toggle('err',!!erro);}}
+function _edFmtKm(m){return Math.round(m/1000).toLocaleString('pt-BR')}
+function _edFmtTempo(s){const h=s/3600;return h<1?'~'+Math.max(1,Math.round(s/60))+'min':'~'+Math.round(h)+'h'}
+
+async function edCalcularTrajeto(){
+  captureEditorFields();
+  const btn=document.getElementById('edTrajBtn');
+  const orig=editData.paradas.find(p=>p.tipo==='origem')||{},dest=editData.paradas.find(p=>p.tipo==='destino')||{};
+  const fs=getFuelStops();
+  if(!String(orig.nome||'').trim()||!String(dest.nome||'').trim()){_edTrajSt('Preencha a origem e o destino (cidade — UF) primeiro.',true);return;}
+  if(typeof _callFn!=='function'){_edTrajSt('Sem conexão com o servidor.',true);return;}
+  if(btn)btn.disabled=true;
+  try{
+    _edTrajSt('Buscando a localização dos postos…');
+    if(typeof db!=='undefined'&&db&&typeof _postosGeo!=='undefined'){
+      try{const snap=await db.ref('postosGeo').once('value');_postosGeo=snap.val()||{};}catch(e){console.warn('[trajeto] postosGeo:',e&&e.code);}
+    }
+    const pontos=[{texto:String(orig.nome).trim()}],sem=[];
+    for(let i=0;i<fs.length;i++){
+      const s=fs[i];
+      let c=(typeof _pstCoord==='function')?_pstCoord({nome:s.nome,link:s.link}):null;
+      if(!c&&s.link&&typeof _geoLinkCurto==='function'&&_geoLinkCurto(s.link)){
+        try{const r=await _pstResolverLink(s.nome,s.link,false);if(r&&_geoOk(r.lat,r.lng))c={lat:r.lat,lng:r.lng};}catch(e){console.warn('[trajeto] link:',e&&e.code);}
+      }
+      if(c)pontos.push({lat:c.lat,lng:c.lng});
+      else sem.push((i+1)+'º '+(s.nome||'posto'));
+    }
+    if(sem.length){_edTrajSt('Sem localização: '+sem.join(', ')+'. Confira o link do Google Maps desses postos.',true);return;}
+    pontos.push({texto:String(dest.nome).trim()});
+    _edTrajSt('Calculando o trajeto de caminhão…');
+    const r=await _callFn('calcularTrajeto')({pontos});
+    const d=r&&r.data;
+    if(!d||!Array.isArray(d.segmentos)||d.segmentos.length!==pontos.length-1)throw new Error('Resposta inesperada do servidor.');
+    let acc=0;const kms=fs.map((s,i)=>{acc+=d.segmentos[i].m;return acc;});
+    _edTraj={assin:_edTrajAssin(),pontos:d.pontos,linha:d.linha||[],kms,total:d.total};
+    _edTrajSt('');
+    _edTrajRestaurar();
+  }catch(e){
+    const c=String(e&&e.code||'');
+    let msg=(e&&e.message)||'Erro ao calcular.';
+    if(/not-found/.test(c)&&!/cidade/.test(msg))msg='O cálculo de trajeto ainda não está publicado no servidor.';
+    if(/permission-denied/.test(c))msg='Só o admin pode calcular o trajeto.';
+    if(/internal|unimplemented/.test(c)&&/^internal$/i.test(msg))msg='O cálculo de trajeto ainda não está publicado no servidor.';
+    _edTrajSt(msg,true);console.warn('[trajeto]',c,e);
+  }finally{if(btn)btn.disabled=false;}
+}
+
+function _edTrajRestaurar(){
+  const res=document.getElementById('edTrajRes'),mapEl=document.getElementById('edTrajMapa');
+  if(_edTrajMapaObj){try{_edTrajMapaObj.remove();}catch(e){}_edTrajMapaObj=null;}
+  if(!res||!mapEl)return;
+  if(!_edTraj){res.innerHTML='';mapEl.hidden=true;return;}
+  if(_edTraj.assin!==_edTrajAssin()){
+    _edTraj=null;res.innerHTML='';mapEl.hidden=true;
+    _edTrajSt('Os postos mudaram: calcule de novo para atualizar os KM.');return;
+  }
+  const fs=getFuelStops(),dest=editData.paradas.find(p=>p.tipo==='destino')||{};
+  const linhas=fs.map((s,i)=>`<li><span>${i+1}º ${esc(s.nome||'Posto')}</span><b>KM ${_edFmtKm(_edTraj.kms[i])}</b>${s.km?`<small>atual ${esc(s.km)}</small>`:''}</li>`).join('')
+    +`<li class="fim"><span>Chegada: ${esc(dest.nome||'destino')}</span><b>KM ${_edFmtKm(_edTraj.total.m)}</b>${dest.km?`<small>atual ${esc(dest.km)}</small>`:''}</li>`;
+  res.innerHTML=`<div class="ed-traj-res"><div class="ed-traj-tot"><b>${_edFmtKm(_edTraj.total.m)} km</b> · ${_edFmtTempo(_edTraj.total.s)} de direção (estimativa para caminhão)</div><ul>${linhas}</ul><button type="button" class="ed-traj-apl" onclick="edAplicarTrajeto()">Usar estes KM, distância e tempo</button><div class="ed-traj-obs">Confira a linha no mapa: o caminho é o sugerido para caminhão e pode diferir do que vocês usam.</div></div>`;
+  mapEl.hidden=false;
+  if(typeof _pstCarregarLeaflet!=='function')return;
+  _pstCarregarLeaflet().then(()=>{
+    if(!_edTraj||!document.body.contains(mapEl)||_edTrajMapaObj)return;
+    const m=L.map(mapEl,{zoomControl:true,attributionControl:true,minZoom:3,maxZoom:18});
+    m.attributionControl.setPrefix(false);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'&copy; Esri, OpenStreetMap'}).addTo(m);
+    const linha=L.polyline(_edTraj.linha,{color:'#fe2627',weight:4,opacity:.9}).addTo(m);
+    const nomes=[(editData.paradas.find(p=>p.tipo==='origem')||{}).nome||'Origem',...fs.map((s,i)=>(i+1)+'º '+(s.nome||'Posto')),dest.nome||'Destino'];
+    (_edTraj.pontos||[]).forEach((p,i)=>{
+      const ponta=i===0||i===_edTraj.pontos.length-1;
+      L.circleMarker([p.lat,p.lng],{radius:ponta?7:6,color:'#fff',weight:2,fillColor:ponta?'#1c1c1c':'#fe2627',fillOpacity:1}).addTo(m).bindTooltip(esc(nomes[i]||''));
+    });
+    _edTrajMapaObj=m;
+    setTimeout(()=>{m.invalidateSize();m.fitBounds(linha.getBounds().pad(0.08));},50);
+  }).catch(e=>{console.warn('[trajeto] mapa:',e);mapEl.hidden=true;});
+}
+
+function edAplicarTrajeto(){
+  if(!_edTraj)return;
+  captureEditorFields();
+  const fs=getFuelStops(),dest=editData.paradas.find(p=>p.tipo==='destino');
+  fs.forEach((s,i)=>{s.km=_edFmtKm(_edTraj.kms[i]);});
+  if(dest)dest.km=_edFmtKm(_edTraj.total.m);
+  editData.distancia='~'+_edFmtKm(_edTraj.total.m)+' km';
+  editData.tempo=_edFmtTempo(_edTraj.total.s);
+  renderEditor();
+  showToast('✅ KM, distância e tempo preenchidos — confira antes de salvar');
+}
+
 // ─── Autocomplete de postos ───
 let _currentACSuggestions={};
 
@@ -335,7 +450,8 @@ function getAllKnownPostos(){
     (rota.paradas||[]).forEach(p=>{
       if(p.tipo==='origem'||p.tipo==='destino')return;
       const k=(p.nome||'').trim()+'|'+(p.cidade||'').trim();
-      if(!map[k]&&p.nome)map[k]={nome:p.nome,cidade:p.cidade||'',cartao:p.cartao||'truckpag',link:p.link||''};
+      if(!map[k]&&p.nome)map[k]={nome:p.nome,cidade:p.cidade||'',cartao:p.cartao||'truckpag',link:p.link||'',razaoSocial:p.razaoSocial||''};
+      else if(map[k]&&!map[k].razaoSocial&&p.razaoSocial)map[k].razaoSocial=p.razaoSocial;
     });
   });
   Object.values(typeof postosAvulsos!=='undefined'?postosAvulsos:{}).forEach(p=>{
@@ -371,6 +487,7 @@ function selectPostoSuggestion(si,idx){
   fs[si].cidade=posto.cidade;
   fs[si].cartao=posto.cartao;
   fs[si].link=posto.link||'';
+  if(posto.razaoSocial&&!fs[si].razaoSocial)fs[si].razaoSocial=posto.razaoSocial;
   renderEditor();
   setTimeout(()=>{
     const inp=document.getElementById('stop_nome_'+si);

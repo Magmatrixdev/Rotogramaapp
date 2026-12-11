@@ -20,6 +20,9 @@ function _timeAgo(ts){
   return'Há '+Math.floor(diff/86400)+' dias';
 }
 
+// Rota em rascunho: só o admin vê (motorista não recebe na lista, no mapa de postos nem por link)
+function rotaVisivel(r){return !!r&&(!r.rascunho||(typeof adminMode!=='undefined'&&!!adminMode))}
+
 function cartaoBadge(c){const m={truckpag:['badge-truckpag','TRUCKPAG'],shell:['badge-shell','SHELL'],shell_expers:['badge-shell','SHELL EXPERS'],redefrota:['badge-truckpag','REDE FROTA'],rede_frota:['badge-truckpag','REDE FROTA'],compra_antecipada:['badge-compra_antecipada','COMPRA ANTECIPADA']};const v=m[c];return v?`<span class="badge-cartao ${v[0]}">${v[1]}</span>`:''}
 
 // ═══ TOAST & SUCCESS ═══

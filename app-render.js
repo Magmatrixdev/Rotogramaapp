@@ -149,7 +149,7 @@ function clearSearch(){const i=document.getElementById('searchInput');i.value=''
 function setHomeCard(c){_homeCard=c;renderHomeCardFilter();filterRoutes();}
 function renderHomeCardFilter(){
   const el=document.getElementById('homeCardFilter');if(!el)return;
-  const used=[];routes.forEach(r=>_routeCards(r).forEach(c=>{if(used.indexOf(c)<0)used.push(c)}));
+  const used=[];routes.filter(rotaVisivel).forEach(r=>_routeCards(r).forEach(c=>{if(used.indexOf(c)<0)used.push(c)}));
   if(_homeCard!=='all'&&used.indexOf(_homeCard)<0)_homeCard='all';
   if(used.length<2){el.innerHTML='';return;}
   const b=(id,l)=>{const on=_homeCard===id;return `<button type="button" class="hm-cf${on?' on':''}" aria-pressed="${on}" onclick="setHomeCard('${id}')">${l}</button>`};
@@ -160,11 +160,12 @@ function setHomeRegion(r){_homeRegion=r;renderHomeChips();filterRoutes();}
 
 function renderHomeChips(){
   const el=document.getElementById('homeRegionChips');if(!el)return;
-  const counts={};routes.forEach(r=>{const g=r.regiao||'Outras';counts[g]=(counts[g]||0)+1});
+  const vis=routes.filter(rotaVisivel);
+  const counts={};vis.forEach(r=>{const g=r.regiao||'Outras';counts[g]=(counts[g]||0)+1});
   const regs=Object.keys(counts).sort((a,b)=>_regIdx(a)-_regIdx(b));
   if(_homeRegion!=='all'&&!counts[_homeRegion])_homeRegion='all';
   const chip=(id,label,n)=>{const on=_homeRegion===id;return `<button type="button" role="tab" aria-selected="${on}" class="hm-chip${on?' on':''}" onclick="setHomeRegion('${esc(id)}')">${esc(label)}<span class="hm-chip-ct">${n}</span></button>`};
-  el.innerHTML=chip('all','Todas',routes.length)+regs.map(g=>chip(g,g,counts[g])).join('');
+  el.innerHTML=chip('all','Todas',vis.length)+regs.map(g=>chip(g,g,counts[g])).join('');
 }
 
 function renderHomeInf(){
@@ -181,11 +182,12 @@ function renderHome(){
   const list=routes.map((r,i)=>({r,i})).sort((a,b)=>{const d=_regIdx(a.r.regiao||'Outras')-_regIdx(b.r.regiao||'Outras');return d||String(a.r.numero||'').localeCompare(String(b.r.numero||''),'pt-BR',{numeric:true})});
   let h='';
   for(const{r,i}of list){
+    if(!rotaVisivel(r))continue;
     const stops=r.paradas.filter(p=>p.tipo!=='origem'&&p.tipo!=='destino').length;
     const badges=_routeCards(r).map(c=>`<span class="hm-badge ${_HM_BADGE[c][0]}">${_HM_BADGE[c][1]}</span>`).join('');
     h+=`<div class="rcard hm-card" role="button" tabindex="0" data-search="${norm(searchText(r))}" data-region="${r.regiao||'Outras'}" data-cards="${_routeCards(r).join(' ')}" data-route-idx="${i}" onclick="showRoute(${i})">`
       +`<div class="rcard-uf hm-num"><span class="hm-num-lbl">ROTA</span><span class="hm-num-val">${r.numero}</span></div>`
-      +`<div class="rcard-info"><div class="rcard-nome">${r.nome}</div><div class="rcard-detail">${r.estados||''}</div>`
+      +`<div class="rcard-info"><div class="rcard-nome">${r.nome}${r.rascunho?' <span class="rt-draft-tag">Rascunho</span>':''}</div><div class="rcard-detail">${r.estados||''}</div>`
       +`<div class="hm-stats">${r.distancia?`<span>${_HM_SVG.dist}${r.distancia}</span>`:''}${r.tempo?`<span>${_HM_SVG.clock}${r.tempo}</span>`:''}<span class="hm-postos">${_HM_SVG.pump}${stops} posto${stops!==1?'s':''}</span></div>`
       +(badges?`<div class="hm-badges">${badges}</div>`:'')
       +`</div><div class="rcard-arrow">${_HM_SVG.chev}</div></div>`;
@@ -193,7 +195,7 @@ function renderHome(){
   h+='<div class="no-results" id="noResults"><span>🔍</span>Nenhuma rota encontrada</div>';
   h+=`<section class="hm-support" aria-label="Suporte de abastecimento"><div><div class="hm-sup-tit">PRECISA DE AJUDA?</div><div class="hm-sup-sub">Suporte de abastecimento no WhatsApp</div></div><div class="hm-sup-btns"><a class="hm-sup-btn primary" href="https://wa.me/5562998780792" target="_blank" rel="noopener">${_HM_SVG.chat}<span><span class="hm-sup-name">Pedro</span><span class="hm-sup-when">Seg a Sex</span></span></a><a class="hm-sup-btn" href="https://wa.me/556299220160" target="_blank" rel="noopener">${_HM_SVG.chat}<span><span class="hm-sup-name">Ismael</span><span class="hm-sup-when">Sáb e Dom</span></span></a></div></section>`;
   el.innerHTML=h;
-  document.getElementById('routeCountText').textContent=`${routes.length} rotas ativas`;
+  document.getElementById('routeCountText').textContent=`${routes.filter(r=>r&&!r.rascunho).length} rotas ativas`;
   renderHomeChips();renderHomeCardFilter();renderHomeInf();filterRoutes();
   verifyDriverSession();
   const logoutBtn=document.getElementById('logoutBtn');const greeting=document.getElementById('driverGreeting');

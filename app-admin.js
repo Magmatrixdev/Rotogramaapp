@@ -66,7 +66,7 @@ function renderAdminRoutes(){
     const regCls=_AR_REG_CLS[r.regiao]||'xx';
     const stopsTxt=stops===0?'sem paradas':stops+(stops===1?' parada':' paradas');
     h+=`<div class="ar-row"><span class="ar-num">${num}</span>`
-      +`<div class="ar-route"><div class="ar-route-name">${nameHtml}</div><div class="ar-route-sub">${esc(r.regiao||'Sem região')} · ${stopsTxt} · ${_arKmLabel(r)}</div></div>`
+      +`<div class="ar-route"><div class="ar-route-name">${nameHtml}</div><div class="ar-route-sub">${r.rascunho?'<span class="ar-draft">Rascunho</span> ':''}${esc(r.regiao||'Sem região')} · ${stopsTxt} · ${_arKmLabel(r)}</div></div>`
       +`<span class="ar-col-reg"><span class="ar-badge ar-reg-${regCls}">${esc(r.regiao||'—')}</span></span>`
       +`<span class="ar-col-postos">${stops===0?'<span class="ar-warn">Sem posto</span>':stops+(stops===1?' posto':' postos')}</span>`
       +`<div class="ar-col-km"><span>${_arKmLabel(r)}</span><div class="ar-bar"><div style="width:${km?Math.round(km/maxKm*100):0}%"></div></div></div>`

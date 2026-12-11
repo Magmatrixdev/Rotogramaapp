@@ -256,9 +256,9 @@ function _handleDeepLink(){
   const rotaId=decodeURIComponent(hash.replace('#rota=',''));
   if(!rotaId)return false;
   if(typeof routes==='undefined'||!Array.isArray(routes)||!routes.length)return false; // rotas ainda carregando: tenta de novo quando chegarem
-  const idx=routes.findIndex(r=>r.id===rotaId);
+  const idx=routes.findIndex(r=>r.id===rotaId&&rotaVisivel(r));
   if(idx<0){
-    const idx2=routes.findIndex(r=>r.nome.toLowerCase().includes(rotaId.toLowerCase()));
+    const idx2=routes.findIndex(r=>rotaVisivel(r)&&String(r.nome||'').toLowerCase().includes(rotaId.toLowerCase()));
     if(idx2<0){showToast('❌ Rota não encontrada: '+rotaId,'#fe2627');return false;}
     currentRouteIdx=idx2;
   }else{currentRouteIdx=idx;}

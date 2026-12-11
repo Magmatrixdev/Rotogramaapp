@@ -19,7 +19,7 @@ function getCartaoClass(cartao){
 
 // ─── extrai postos das rotas (usa variável global `routes`) ───
 function extractPostosFromRoutes(){
-  const src=routes.length>0?routes:DEFAULTS;
+  const src=(routes.length>0?routes:DEFAULTS).filter(r=>typeof rotaVisivel!=='function'||rotaVisivel(r));
   const list=[];
   src.forEach(rota=>{
     (rota.paradas||[]).forEach(p=>{
