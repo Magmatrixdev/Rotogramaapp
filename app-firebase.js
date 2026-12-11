@@ -46,6 +46,8 @@ function initFirebase(){
       if(tok?.claims?.admin){
         adminMode=true; // já setado em doAdminLogin, mas garante aqui
         if(typeof _perfisWatchSelf==='function')_perfisWatchSelf(user.uid);
+        // Serviços pode ter sido desenhada antes do modo admin ligar (sem lápis) — redesenha
+        if(typeof _ofcVisivel==='function'&&_ofcVisivel()&&typeof renderOficinas==='function')renderOficinas();
         if(typeof _restoreDesktopIfNeeded==='function')_restoreDesktopIfNeeded();
         _attachDataListeners(true);
         if(typeof _authActivate==='function')_authActivate();
@@ -62,6 +64,14 @@ function initFirebase(){
       currentDriver={uid:user.uid,nome:user.displayName||''};
       _attachDataListeners(false);
       if(typeof _perfisWatchSelf==='function')_perfisWatchSelf(user.uid);
+      // Motorista promovido a admin (aba Perfis) com a sessão já aberta: o token em cache
+      // ainda não tem o claim admin. Renova em segundo plano (não atrasa os listeners) e,
+      // se virou admin, recarrega — não depende só do aviso em /perfisRev.
+      user.getIdTokenResult(true).then(t=>{
+        if(!t?.claims?.admin||firebase.auth().currentUser?.uid!==user.uid)return;
+        if(typeof showToast==='function')showToast('Você recebeu acesso de Admin. Atualizando…','#3a3a3f');
+        setTimeout(()=>location.reload(),1200);
+      }).catch(()=>{});
       if(typeof _authActivate==='function')_authActivate();
       if(db){
         // Ouve apenas o próprio nó — não acessa a coleção inteira
