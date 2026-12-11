@@ -1,7 +1,10 @@
 // OpenRouteService: geocodificação de cidade e trajeto de caminhão (perfil driving-hgv).
 // A chave vem do Secret Manager (ORS_API_KEY) e nunca vai para o app.
 
-const ORS = 'https://api.openrouteservice.org';
+// Desde 24/11/2026 o endereço antigo (api.openrouteservice.org) responde 410: a HeiGIT mudou a API
+// para api.heigit.org. A mesma chave vale, enviada no cabeçalho Authorization.
+const ORS_ROTAS = 'https://api.heigit.org/openrouteservice';
+const ORS_GEO = 'https://api.heigit.org/pelias/v1';
 
 export interface Ponto { lat: number; lng: number }
 
@@ -25,10 +28,11 @@ export function separarCidadeUf(texto: string): { cidade: string; uf: string } {
   if (m && m[1] && UFS[m[2]]) return { cidade: m[1].replace(/\s*[—–\-\/,]\s*$/, '').trim(), uf: m[2] };
   return { cidade: s.split(/\s+[—–-]\s+/)[0].trim(), uf: '' };
 }
-async function pelias(url: string): Promise<Ponto | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+async function pelias(url: string, key: string): Promise<Ponto | null> {
+  const res = await fetch(url, { headers: { Authorization: key, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
   if (!res.ok) {
-    console.warn('geocodificar: ORS respondeu', res.status, (await res.text().catch(() => '')).slice(0, 200));
+    const txt = (await res.text().catch(() => '')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    console.warn('geocodificar: ORS respondeu', res.status, url.split('?')[0], txt.slice(0, 400));
     return null;
   }
   const j = await res.json() as { features?: { geometry?: { coordinates?: number[] } }[] };
@@ -37,17 +41,16 @@ async function pelias(url: string): Promise<Ponto | null> {
 }
 export async function geocodificar(texto: string, key: string): Promise<Ponto | null> {
   const { cidade, uf } = separarCidadeUf(texto);
-  const k = `api_key=${encodeURIComponent(key)}`;
   const tentativas: string[] = [];
   if (cidade && uf) {
-    tentativas.push(`${ORS}/geocode/search/structured?${k}&locality=${encodeURIComponent(cidade)}`
+    tentativas.push(`${ORS_GEO}/search/structured?locality=${encodeURIComponent(cidade)}`
       + `&region=${encodeURIComponent(UFS[uf])}&country=BRA&size=1`);
   }
   const txt = [cidade, uf ? UFS[uf] : '', 'Brasil'].filter(Boolean).join(', ');
-  tentativas.push(`${ORS}/geocode/search?${k}&text=${encodeURIComponent(txt)}&boundary.country=BRA&size=1`);
-  if (cidade) tentativas.push(`${ORS}/geocode/search?${k}&text=${encodeURIComponent(cidade)}&boundary.country=BRA&size=1`);
+  tentativas.push(`${ORS_GEO}/search?text=${encodeURIComponent(txt)}&boundary.country=BRA&size=1`);
+  if (cidade) tentativas.push(`${ORS_GEO}/search?text=${encodeURIComponent(cidade)}&boundary.country=BRA&size=1`);
   for (const url of tentativas) {
-    const p = await pelias(url);
+    const p = await pelias(url, key);
     if (p) return p;
   }
   console.warn('geocodificar: nada encontrado para', JSON.stringify(texto));
@@ -61,7 +64,7 @@ export interface Trajeto {
 }
 
 export async function trajetoCaminhao(pontos: Ponto[], key: string): Promise<Trajeto> {
-  const res = await fetch(`${ORS}/v2/directions/driving-hgv/geojson`, {
+  const res = await fetch(`${ORS_ROTAS}/v2/directions/driving-hgv/geojson`, {
     method: 'POST',
     headers: { Authorization: key, 'Content-Type': 'application/json', Accept: 'application/geo+json' },
     body: JSON.stringify({
