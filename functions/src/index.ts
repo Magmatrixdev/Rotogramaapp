@@ -12,10 +12,12 @@
  *   clearDriverRateLimit — zera bloqueio por tentativas de senha (admin)
  *   changePIN       — motorista autenticado troca o próprio PIN
  *   onNotificationCreated — envia push FCM ao criar aviso em /notifications
+ *   calcularTrajeto — KM e trajeto de caminhão entre os pontos de uma rota (OpenRouteService, admin)
  *
  * Secrets (Secret Manager):
  *   HMAC_SECRET  — chave HMAC para deduplicação do CPF (32+ bytes aleatórios)
  *   CPF_ENC_KEY  — chave AES-256-GCM para cifrar CPF (32 bytes → 64 hex chars)
+ *   ORS_API_KEY  — chave do OpenRouteService (firebase functions:secrets:set ORS_API_KEY)
  *
  * Como gerar os secrets antes do primeiro deploy:
  *   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -32,6 +34,7 @@ import { cleanCPF, validateCPF } from './helpers/cpf';
 import { computeHmac, hashPin, verifyPin, encryptData, decryptData } from './helpers/crypto';
 import { checkAndIncrementRateLimit, clearRateLimit, WARNING_FROM, RateLimitResult } from './helpers/rateLimit';
 import { geoKey, geoOk, resolveLink, hostPermitido, parseCoords } from './helpers/geo';
+import { geocodificar, trajetoCaminhao, okCoord, Ponto } from './helpers/ors';
 
 admin.initializeApp();
 
@@ -39,6 +42,7 @@ admin.initializeApp();
 // de chamar o Secret Manager diretamente no código.
 const HMAC_SECRET = defineSecret('HMAC_SECRET');
 const CPF_ENC_KEY = defineSecret('CPF_ENC_KEY');
+const ORS_API_KEY = defineSecret('ORS_API_KEY');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // registerDriver
@@ -790,5 +794,48 @@ export const resolverLinkMaps = onCall(
       }
     }
     return { lat: null, lng: null };
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// calcularTrajeto
+// Callable: { pontos: Array<{lat,lng} | {texto}> }  (origem, postos e destino, na ordem; 2 a 40)
+// Requer: admin. Pontos com "texto" (cidade — UF) são localizados pelo OpenRouteService.
+// Retorna: { pontos:[{lat,lng}], segmentos:[{m,s}], total:{m,s}, linha:[[lat,lng]] }
+//   m = metros, s = segundos (perfil caminhão: driving-hgv)
+// ─────────────────────────────────────────────────────────────────────────────
+export const calcularTrajeto = onCall(
+  { secrets: [ORS_API_KEY], region: 'us-central1', timeoutSeconds: 60, memory: '256MiB' },
+  async (request) => {
+    if (request.auth?.token?.['admin'] !== true) {
+      throw new HttpsError('permission-denied', 'Requer admin.');
+    }
+    const entrada = (request.data || {}) as { pontos?: unknown };
+    const lista = Array.isArray(entrada.pontos) ? entrada.pontos : [];
+    if (lista.length < 2 || lista.length > 40) {
+      throw new HttpsError('invalid-argument', 'Informe de 2 a 40 pontos.');
+    }
+    const key = ORS_API_KEY.value();
+    if (!key) throw new HttpsError('failed-precondition', 'Chave do OpenRouteService não configurada.');
+
+    const pontos: Ponto[] = [];
+    for (let i = 0; i < lista.length; i++) {
+      const p = (lista[i] || {}) as { lat?: unknown; lng?: unknown; texto?: unknown };
+      if (okCoord(p.lat, p.lng)) { pontos.push({ lat: p.lat as number, lng: p.lng as number }); continue; }
+      const texto = typeof p.texto === 'string' ? p.texto.trim().slice(0, 150) : '';
+      if (!texto) throw new HttpsError('invalid-argument', `Ponto ${i + 1} sem localização.`);
+      let g: Ponto | null = null;
+      try { g = await geocodificar(texto, key); } catch (e) { console.warn('calcularTrajeto: geocodificar', texto, e); }
+      if (!g) throw new HttpsError('not-found', `Não encontrei a cidade "${texto}".`, { ponto: i });
+      pontos.push(g);
+    }
+
+    try {
+      const t = await trajetoCaminhao(pontos, key);
+      return { pontos, ...t };
+    } catch (e) {
+      console.warn('calcularTrajeto: ORS', e);
+      throw new HttpsError('unavailable', 'Não foi possível calcular o trajeto: ' + String((e as Error)?.message || e).slice(0, 200));
+    }
   }
 );
